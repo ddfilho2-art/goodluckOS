@@ -12,7 +12,7 @@ on:
       - "README.md"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-rootfs:
@@ -26,7 +26,13 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Fetch pinned upstream source
+      - name: Mirror pinned upstream history into this repository
+        run: |
+          git remote add upstream https://github.com/CodeZombie/goodluckOS.git
+          git fetch --no-tags upstream 4598a3f911a5db88f2579b317db30e7d1064ebec
+          git push --force origin FETCH_HEAD:refs/heads/upstream/main
+
+      - name: Fetch pinned upstream source for build
         run: |
           git clone https://github.com/CodeZombie/goodluckOS.git upstream
           git -C upstream checkout 4598a3f911a5db88f2579b317db30e7d1064ebec
