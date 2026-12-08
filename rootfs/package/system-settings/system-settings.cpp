@@ -16,6 +16,7 @@
 #include <dirent.h>
 #include <sys/statvfs.h>
 #include <sys/utsname.h>
+#include <cstdint>
 
 std::string read_first_line(const std::string& path) {
     std::ifstream file(path.c_str(), std::ios::binary);
@@ -62,6 +63,51 @@ std::string read_meminfo_mib(const std::string& key) {
         }
     }
     return "n/a";
+}
+
+std::uint32_t read_be32(const unsigned char* bytes) {
+    return (static_cast<std::uint32_t>(bytes[0]) << 24) |
+           (static_cast<std::uint32_t>(bytes[1]) << 16) |
+           (static_cast<std::uint32_t>(bytes[2]) << 8) |
+           static_cast<std::uint32_t>(bytes[3]);
+}
+
+std::string read_device_tree_ram_mib() {
+    const std::string base = "/proc/device-tree/";
+    unsigned char size_cells_raw[4] = {0, 0, 0, 1};
+    unsigned char addr_cells_raw[4] = {0, 0, 0, 1};
+
+    std::ifstream size_file((base + "#size-cells").c_str(), std::ios::binary);
+    if (size_file) size_file.read(reinterpret_cast<char*>(size_cells_raw), 4);
+    std::ifstream addr_file((base + "#address-cells").c_str(), std::ios::binary);
+    if (addr_file) addr_file.read(reinterpret_cast<char*>(addr_cells_raw), 4);
+
+    const std::uint32_t size_cells = read_be32(size_cells_raw);
+    const std::uint32_t addr_cells = read_be32(addr_cells_raw);
+    if (size_cells == 0 || size_cells > 2 || addr_cells > 2) return "unknown";
+
+    std::string reg_path = base + "memory/reg";
+    std::ifstream reg_file(reg_path.c_str(), std::ios::binary);
+    if (!reg_file) {
+        reg_path = base + "memory@40000000/reg";
+        reg_file.open(reg_path.c_str(), std::ios::binary);
+    }
+    if (!reg_file) return "not available";
+
+    unsigned char cells[16] = {};
+    const std::size_t bytes_needed = static_cast<std::size_t>(addr_cells + size_cells) * 4;
+    reg_file.read(reinterpret_cast<char*>(cells), bytes_needed);
+    if (static_cast<std::size_t>(reg_file.gcount()) < bytes_needed) return "unknown";
+
+    std::uint64_t size = read_be32(cells + (addr_cells * 4) + 0);
+    if (size_cells == 2) {
+        size = (size << 32) | read_be32(cells + (addr_cells * 4) + 4);
+    }
+    if (size == 0) return "unknown";
+
+    std::ostringstream out;
+    out << (size / (1024ULL * 1024ULL)) << " MiB declared";
+    return out.str();
 }
 
 std::string read_frequency_mhz(const std::string& path) {
@@ -407,8 +453,9 @@ int main(int argc, char* argv[]) {
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Memory")) {
-                    const char* labels[] = {"Total RAM", "Available RAM", "Free RAM", "Swap total", "Swap free", "ZRAM size", "ZRAM compressor"};
+                    const char* labels[] = {"RAM declared by Device Tree", "RAM usable by Linux", "Available RAM", "Free RAM", "Swap total", "Swap free", "ZRAM size", "ZRAM compressor"};
                     std::string values[] = {
+                        read_device_tree_ram_mib(),
                         read_meminfo_mib("MemTotal"),
                         read_meminfo_mib("MemAvailable"),
                         read_meminfo_mib("MemFree"),
@@ -417,7 +464,7 @@ int main(int argc, char* argv[]) {
                         read_zram_size(),
                         read_first_line("/sys/block/zram0/comp_algorithm")
                     };
-                    draw_info_table("MemoryTable", labels, values, 7);
+                    draw_info_table("MemoryTable", labels, values, 8);
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("GPU / Audio")) {
