@@ -1,0 +1,31 @@
+name: Validate GA36 MUSB gadget patch
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dev/mesa-softpipe
+    paths:
+      - "kernel/**"
+      - ".github/workflows/kernel-patch-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-kernel-patch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out workspace
+        uses: actions/checkout@v4
+
+      - name: Fetch the exact kernel version used by the kernel Dockerfile
+        run: |
+          git clone --depth 1 -b v7.2.9 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git linux-src
+
+      - name: Check and apply the MUSB gadget patch
+        run: |
+          git -C linux-src apply --check "$GITHUB_WORKSPACE/kernel/patches/0001-usb-musb-gadget-read-a-pending-RX-packet-on-restart.patch"
+          git -C linux-src apply "$GITHUB_WORKSPACE/kernel/patches/0001-usb-musb-gadget-read-a-pending-RX-packet-on-restart.patch"
+          grep -n -A18 -B4 'void musb_ep_restart' linux-src/drivers/usb/musb/musb_gadget.c
