@@ -1,7 +1,7 @@
 diff --git a/rootfs/Dockerfile b/rootfs/Dockerfile
 --- a/rootfs/Dockerfile
 +++ b/rootfs/Dockerfile
-@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
+@@ -9,3 +9,3 @@
  RUN mkdir /src
  WORKDIR /src
 -RUN git clone --depth 1 -b 2026.08-rc2 https://gitlab.com/buildroot.org/buildroot.git buildroot
@@ -9,7 +9,8 @@ diff --git a/rootfs/Dockerfile b/rootfs/Dockerfile
 diff --git a/rootfs/configs/goodluck_defconfig b/rootfs/configs/goodluck_defconfig
 --- a/rootfs/configs/goodluck_defconfig
 +++ b/rootfs/configs/goodluck_defconfig
-@@ -39,6 +39,7 @@ BR2_PACKAGE_DRM_INFO=y
+@@ -36,5 +36,6 @@
+ BR2_PACKAGE_DRM_INFO=y
  BR2_PACKAGE_MESA3D=y
  BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_LIMA=y
 +BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_SOFTPIPE=y
