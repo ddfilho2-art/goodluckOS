@@ -6,7 +6,7 @@ on:
     branches:
       - experimental/mesa-softpipe
     paths:
-      - "patches/**"
+      - "scripts/**"
       - ".github/workflows/rootfs-experimental.yml"
       - "docs/**"
       - "README.md"
@@ -31,12 +31,11 @@ jobs:
           git clone https://github.com/CodeZombie/goodluckOS.git upstream
           git -C upstream checkout 4598a3f911a5db88f2579b317db30e7d1064ebec
 
-      - name: Apply and validate experimental patch
+      - name: Apply and validate experimental changes
         run: |
-          git -C upstream apply --check "$GITHUB_WORKSPACE/patches/0001-buildroot-2026.11-enable-softpipe.patch"
-          git -C upstream apply "$GITHUB_WORKSPACE/patches/0001-buildroot-2026.11-enable-softpipe.patch"
-          grep -q '^BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_SOFTPIPE=y$' upstream/rootfs/configs/goodluck_defconfig
-          grep -q '2026.11' upstream/rootfs/Dockerfile
+          python3 "$GITHUB_WORKSPACE/scripts/apply-experiment.py" upstream
+          git -C upstream diff --check
+          git -C upstream diff -- rootfs/Dockerfile rootfs/configs/goodluck_defconfig
 
       - name: Build root filesystem
         working-directory: upstream/rootfs
