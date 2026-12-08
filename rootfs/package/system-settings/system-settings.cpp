@@ -89,6 +89,7 @@ std::string read_device_tree_ram_mib() {
     std::string reg_path = base + "memory/reg";
     std::ifstream reg_file(reg_path.c_str(), std::ios::binary);
     if (!reg_file) {
+        reg_file.clear();
         reg_path = base + "memory@40000000/reg";
         reg_file.open(reg_path.c_str(), std::ios::binary);
     }
