@@ -41,3 +41,8 @@ A variável de ambiente `MESA_GLES_VERSION_OVERRIDE` não deve ser usada como ev
 3. Construir um pacote de diagnóstico de hardware (CPU, RAM, GPU/Lima, áudio, bateria, sensores e drivers).
 4. Só depois avaliar alterações isoladas de kernel e USB gadget/network/MTP.
 5. Não ativar swap em microSD nem overclock no primeiro ciclo.
+
+
+## Estado do workflow
+
+O primeiro ensaio identificou um erro de formatação no cabeçalho do patch unificado; o arquivo foi corrigido no commit seguinte. O próximo push repetirá a validação com o patch corrigido antes de iniciar a compilação.
