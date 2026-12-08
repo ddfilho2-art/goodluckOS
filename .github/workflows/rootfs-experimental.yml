@@ -1,0 +1,54 @@
+name: Experimental rootfs build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - experimental/mesa-softpipe
+    paths:
+      - "patches/**"
+      - ".github/workflows/rootfs-experimental.yml"
+      - "docs/**"
+      - "README.md"
+
+permissions:
+  contents: read
+
+jobs:
+  build-rootfs:
+    name: Build A33 rootfs (experimental)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out experiment workspace
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Fetch pinned upstream source
+        run: |
+          git clone https://github.com/CodeZombie/goodluckOS.git upstream
+          git -C upstream checkout 4598a3f911a5db88f2579b317db30e7d1064ebec
+
+      - name: Apply and validate experimental patch
+        run: |
+          git -C upstream apply --check "$GITHUB_WORKSPACE/patches/0001-buildroot-2026.11-enable-softpipe.patch"
+          git -C upstream apply "$GITHUB_WORKSPACE/patches/0001-buildroot-2026.11-enable-softpipe.patch"
+          grep -q '^BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_SOFTPIPE=y$' upstream/rootfs/configs/goodluck_defconfig
+          grep -q '2026.11' upstream/rootfs/Dockerfile
+
+      - name: Build root filesystem
+        working-directory: upstream/rootfs
+        run: |
+          docker compose run --build --rm goodluck-builder bash -lc "/src/scripts/configure.sh && /src/scripts/build.sh"
+
+      - name: Upload experimental rootfs and configuration
+        uses: actions/upload-artifact@v4
+        with:
+          name: goodluckos-a33-rootfs-experimental
+          path: |
+            upstream/rootfs/out/images/rootfs.tar
+            upstream/rootfs/out/.config
+          if-no-files-found: error
+          retention-days: 7
