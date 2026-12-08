@@ -26,6 +26,7 @@ Consulte `docs/EXPERIMENTAL-PLAN.md` para critérios e próximos passos.
 
 - `main`: workspace overview.
 - `upstream/main`: read-only mirror of the pinned CodeZombie upstream source, populated by GitHub Actions.
-- `experimental/mesa-softpipe`: isolated Buildroot/Mesa experiment and rootfs CI.
+- `dev/mesa-softpipe`: active development branch based on the mirrored source; Buildroot 2026.11 + Lima/softpipe experiment and rootfs CI.
+- `experimental/mesa-softpipe`: bootstrap workflow and early experiment history.
 
 The experimental branch is not a flashable release. Use it for source review and CI artifacts only.
