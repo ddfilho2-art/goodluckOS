@@ -198,8 +198,11 @@ bool get_usb_network() {
     std::string mode;
     return std::getline(file, mode) && mode == "network";
 }
-void set_usb_network(bool network) {
-    system(network ? "doas /usr/local/bin/usb-mode.sh network" : "doas /usr/local/bin/usb-mode.sh mtp");
+bool set_usb_network(bool network) {
+    const char* mode = network ? "network" : "mtp";
+    std::string command = std::string("doas /usr/local/bin/usb-mode.sh ") + mode +
+                          " >/tmp/usb-mode-change.log 2>&1 &";
+    return system(command.c_str()) == 0;
 }
 // The address a PC or phone sharing its internet handed out, next to the console's own 192.168.36.1
 std::string get_usb_address() {
@@ -350,6 +353,7 @@ int main(int argc, char* argv[]) {
 
     // Settings Values
     bool usb_network = get_usb_network();
+    std::string usb_message;
     int display_brightness = get_brightness();
     int current_volume = get_alsa_volume();
     bool current_mute = get_alsa_mute();
@@ -489,14 +493,24 @@ int main(int argc, char* argv[]) {
 
             section_headear("USB");
             if (ImGui::RadioButton("Files (MTP)", !usb_network) && usb_network) {
-                usb_network = false;
-                set_usb_network(false);
+                if (set_usb_network(false)) {
+                    usb_network = false;
+                    usb_message = "Switch to MTP requested. Reconnect the USB cable if the host does not re-enumerate.";
+                } else {
+                    usb_message = "Could not start the USB mode switch. See /tmp/usb-mode-change.log.";
+                }
             }
             ImGui::SameLine();
             if (ImGui::RadioButton("Network", usb_network) && !usb_network) {
-                usb_network = true;
-                set_usb_network(true);
+                if (set_usb_network(true)) {
+                    usb_network = true;
+                    usb_message = "Switch to USB Network requested. The PC should detect a USB Ethernet adapter.";
+                } else {
+                    usb_message = "Could not start the USB mode switch. See /tmp/usb-mode-change.log.";
+                }
             }
+            ImGui::TextWrapped("GA36-MB V1.2: use a USB-A-to-USB-C data cable. USB-C-to-USB-C may fail on this board. MTP and Network are mutually exclusive.");
+            if (!usb_message.empty()) ImGui::TextWrapped("%s", usb_message.c_str());
             if (usb_network) {
                 ImGui::Text("SSH: root@192.168.36.1");
                 std::string address = get_usb_address();
