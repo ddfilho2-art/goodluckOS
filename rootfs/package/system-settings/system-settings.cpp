@@ -12,6 +12,173 @@
 #include <cstdlib>
 #include <string>
 
+#include <sstream>
+#include <dirent.h>
+#include <sys/statvfs.h>
+#include <sys/utsname.h>
+
+std::string read_first_line(const std::string& path) {
+    std::ifstream file(path.c_str(), std::ios::binary);
+    std::string value;
+    if (!std::getline(file, value)) return "n/a";
+    while (!value.empty() && (value.back() == '\0' || value.back() == '\r')) value.pop_back();
+    return value.empty() ? "n/a" : value;
+}
+
+std::string read_cpu_field(const std::string& field) {
+    std::ifstream file("/proc/cpuinfo");
+    std::string line;
+    while (std::getline(file, line)) {
+        std::size_t colon = line.find(':');
+        if (colon == std::string::npos) continue;
+        if (line.substr(0, colon) == field) {
+            std::string value = line.substr(colon + 1);
+            std::size_t first = value.find_first_not_of(" \t");
+            return first == std::string::npos ? "n/a" : value.substr(first);
+        }
+    }
+    return "n/a";
+}
+
+int get_cpu_cores() {
+    std::ifstream file("/proc/cpuinfo");
+    std::string line;
+    int count = 0;
+    while (std::getline(file, line)) {
+        if (line.compare(0, 9, "processor") == 0) ++count;
+    }
+    return count;
+}
+
+std::string read_meminfo_mib(const std::string& key) {
+    std::ifstream file("/proc/meminfo");
+    std::string label, unit;
+    unsigned long value = 0;
+    while (file >> label >> value >> unit) {
+        if (label == key + ":") {
+            std::ostringstream out;
+            out << (value / 1024) << " MiB";
+            return out.str();
+        }
+    }
+    return "n/a";
+}
+
+std::string read_frequency_mhz(const std::string& path) {
+    std::ifstream file(path.c_str());
+    unsigned long khz = 0;
+    if (!(file >> khz) || khz == 0) return "n/a";
+    std::ostringstream out;
+    out << (khz / 1000) << " MHz";
+    return out.str();
+}
+
+std::string read_zram_size() {
+    std::ifstream file("/sys/block/zram0/disksize");
+    unsigned long long bytes = 0;
+    if (!(file >> bytes) || bytes == 0) return "not active";
+    std::ostringstream out;
+    out << (bytes / (1024ULL * 1024ULL)) << " MiB";
+    return out.str();
+}
+
+std::string read_gpu_driver() {
+    char target[512];
+    ssize_t length = readlink("/sys/class/drm/card0/device/driver", target, sizeof(target) - 1);
+    if (length <= 0) {
+        length = readlink("/sys/bus/platform/devices/1c40000.gpu/driver", target, sizeof(target) - 1);
+    }
+    if (length <= 0) return "not detected";
+    target[length] = '\0';
+    std::string value(target);
+    std::size_t slash = value.find_last_of('/');
+    return slash == std::string::npos ? value : value.substr(slash + 1);
+}
+
+std::string read_udc_state() {
+    DIR* dir = opendir("/sys/class/udc");
+    if (!dir) return "no UDC registered";
+    struct dirent* entry;
+    std::string result = "no UDC registered";
+    while ((entry = readdir(dir)) != NULL) {
+        if (entry->d_name[0] == '.') continue;
+        std::string path = std::string("/sys/class/udc/") + entry->d_name + "/state";
+        std::string state = read_first_line(path);
+        result = std::string(entry->d_name) + ": " + state;
+        break;
+    }
+    closedir(dir);
+    return result;
+}
+
+std::string read_thermal_celsius() {
+    for (int i = 0; i < 8; ++i) {
+        std::ostringstream path;
+        path << "/sys/class/thermal/thermal_zone" << i << "/temp";
+        std::ifstream file(path.str().c_str());
+        long milli = 0;
+        if (file >> milli) {
+            std::ostringstream out;
+            out.setf(std::ios::fixed);
+            out.precision(1);
+            out << (static_cast<double>(milli) / 1000.0) << " C";
+            return out.str();
+        }
+    }
+    return "not available";
+}
+
+std::string read_home_free() {
+    struct statvfs info;
+    if (statvfs("/home/player", &info) != 0) return "n/a";
+    unsigned long long bytes = static_cast<unsigned long long>(info.f_bavail) *
+                               static_cast<unsigned long long>(info.f_frsize);
+    std::ostringstream out;
+    out << (bytes / (1024ULL * 1024ULL)) << " MiB free";
+    return out.str();
+}
+
+std::string read_alsa_cards() {
+    std::ifstream file("/proc/asound/cards");
+    std::string line, result;
+    int lines = 0;
+    while (std::getline(file, line) && lines < 4) {
+        if (!result.empty()) result += " | ";
+        result += line;
+        ++lines;
+    }
+    return result.empty() ? "not detected" : result;
+}
+
+std::string read_battery_value(const std::string& attribute) {
+    return read_first_line("/sys/class/power_supply/axp20x-battery/" + attribute);
+}
+
+std::string read_kernel_release() {
+    struct utsname info;
+    if (uname(&info) != 0) return "n/a";
+    return info.release;
+}
+
+void info_row(const char* label, const std::string& value) {
+    ImGui::TableNextRow();
+    ImGui::TableSetColumnIndex(0);
+    ImGui::TextUnformatted(label);
+    ImGui::TableSetColumnIndex(1);
+    ImGui::TextWrapped("%s", value.c_str());
+}
+
+void draw_info_table(const char* id, const char* const labels[],
+                     const std::string values[], int count) {
+    if (ImGui::BeginTable(id, 2, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_RowBg |
+                               ImGuiTableFlags_SizingStretchProp)) {
+        ImGui::TableSetupColumn("Item", ImGuiTableColumnFlags_WidthFixed, 150.0f);
+        ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
+        for (int i = 0; i < count; ++i) info_row(labels[i], values[i]);
+        ImGui::EndTable();
+    }
+}
+
 const char* ALSA_MIXER_NAME = "Headphone";
 const char* ALSA_CARD = "GA36mbAudio";
 
@@ -188,12 +355,13 @@ int main(int argc, char* argv[]) {
     bool current_mute = get_alsa_mute();
 
 
+    bool show_hardware_info = false;
     bool running = true;
     while (running) {
         SDL_Event event;
 
-        // On the USB network, redraw every second so the address shows up when the PC hands it out
-        if (usb_network ? SDL_WaitEventTimeout(&event, 1000) : SDL_WaitEvent(&event)) {
+        // Wake once per second so diagnostic values and USB addresses stay current.
+        if (SDL_WaitEventTimeout(&event, 1000)) {
             do {
                 ImGui_ImplSDL2_ProcessEvent(&event);
                 if (event.type == SDL_QUIT) {
@@ -213,68 +381,146 @@ int main(int argc, char* argv[]) {
                                         ImGuiWindowFlags_NoSavedSettings;
 
         ImGui::Begin("Settings", nullptr, window_flags);
-        ImGui::Text("System Settings");
-        ImGui::Separator();
-        ImGui::Spacing();
 
-        section_headear("Display");
-        if (ImGui::SliderInt("Brightness", &display_brightness, 1, 10)) {
-            set_brightness(display_brightness);
-        }
+        if (show_hardware_info) {
+            ImGui::Text("Hardware Information");
+            ImGui::Separator();
+            ImGui::Spacing();
 
-        section_headear("Audio Settings");
-        if (ImGui::SliderInt("Master Volume", &current_volume, 0, 100)) {
-            set_alsa_volume(current_volume);
+            if (ImGui::BeginTabBar("HardwareInfoTabs")) {
+                if (ImGui::BeginTabItem("System")) {
+                    const char* labels[] = {"Board", "Kernel", "CPU", "Cores", "CPU governor", "Current frequency", "Maximum frequency"};
+                    std::string values[] = {
+                        read_first_line("/proc/device-tree/model"),
+                        read_kernel_release(),
+                        read_cpu_field("model name") == "n/a" ? read_cpu_field("Processor") : read_cpu_field("model name"),
+                        std::to_string(get_cpu_cores()),
+                        read_first_line("/sys/devices/system/cpu/cpufreq/policy0/scaling_governor"),
+                        read_frequency_mhz("/sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq"),
+                        read_frequency_mhz("/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq")
+                    };
+                    draw_info_table("SystemTable", labels, values, 7);
+                    ImGui::EndTabItem();
+                }
+                if (ImGui::BeginTabItem("Memory")) {
+                    const char* labels[] = {"Total RAM", "Available RAM", "Free RAM", "Swap total", "Swap free", "ZRAM size", "ZRAM compressor"};
+                    std::string values[] = {
+                        read_meminfo_mib("MemTotal"),
+                        read_meminfo_mib("MemAvailable"),
+                        read_meminfo_mib("MemFree"),
+                        read_meminfo_mib("SwapTotal"),
+                        read_meminfo_mib("SwapFree"),
+                        read_zram_size(),
+                        read_first_line("/sys/block/zram0/comp_algorithm")
+                    };
+                    draw_info_table("MemoryTable", labels, values, 7);
+                    ImGui::EndTabItem();
+                }
+                if (ImGui::BeginTabItem("GPU / Audio")) {
+                    const char* labels[] = {"DRM/GPU driver", "DRM device", "ALSA cards", "Audio volume", "Audio mute"};
+                    std::string drm_name = read_first_line("/sys/kernel/debug/dri/0/name");
+                    std::string values[] = {
+                        read_gpu_driver(),
+                        drm_name,
+                        read_alsa_cards(),
+                        std::to_string(get_alsa_volume()) + "%",
+                        get_alsa_mute() ? "muted" : "unmuted"
+                    };
+                    draw_info_table("GraphicsAudioTable", labels, values, 5);
+                    ImGui::EndTabItem();
+                }
+                if (ImGui::BeginTabItem("Power / USB")) {
+                    const char* labels[] = {"Battery charge", "Battery voltage", "Temperature", "USB mode", "USB gadget state", "HOME free space", "USB network address"};
+                    std::string usb_mode = read_first_line("/etc/player-flags/usb-mode");
+                    if (usb_mode == "n/a") usb_mode = "mtp (default)";
+                    std::string usb_address = get_usb_address();
+                    if (usb_address.empty()) usb_address = "not assigned";
+                    std::string voltage = read_battery_value("voltage_now");
+                    if (voltage != "n/a") {
+                        std::istringstream in(voltage);
+                        long microvolts = 0;
+                        if (in >> microvolts) {
+                            std::ostringstream out;
+                            out.setf(std::ios::fixed);
+                            out.precision(2);
+                            out << (static_cast<double>(microvolts) / 1000000.0) << " V";
+                            voltage = out.str();
+                        }
+                    }
+                    std::string values[] = {
+                        read_battery_value("capacity") + "%",
+                        voltage,
+                        read_thermal_celsius(),
+                        usb_mode,
+                        read_udc_state(),
+                        read_home_free(),
+                        usb_address
+                    };
+                    draw_info_table("PowerUsbTable", labels, values, 7);
+                    ImGui::EndTabItem();
+                }
+                ImGui::EndTabBar();
+            }
 
-            if (current_mute && current_volume > 0) {
-                current_mute = false;
+            ImGui::Spacing();
+            if (ImGui::Button("Back")) show_hardware_info = false;
+        } else {
+            ImGui::Text("System Settings");
+            ImGui::Separator();
+            ImGui::Spacing();
+
+            section_headear("Display");
+            if (ImGui::SliderInt("Brightness", &display_brightness, 1, 10)) {
+                set_brightness(display_brightness);
+            }
+
+            section_headear("Audio Settings");
+            if (ImGui::SliderInt("Master Volume", &current_volume, 0, 100)) {
+                set_alsa_volume(current_volume);
+                if (current_mute && current_volume > 0) {
+                    current_mute = false;
+                    set_alsa_mute(current_mute);
+                }
+            }
+
+            if (ImGui::Checkbox("Global Mute", &current_mute)) {
                 set_alsa_mute(current_mute);
             }
-        }
 
-        if (ImGui::Checkbox("Global Mute", &current_mute)) {
-            set_alsa_mute(current_mute);
-        }
-
-        section_headear("USB");
-        if (ImGui::RadioButton("Files (MTP)", !usb_network) && usb_network) {
-            usb_network = false;
-            set_usb_network(false);
-        }
-        ImGui::SameLine();
-        if (ImGui::RadioButton("Network", usb_network) && !usb_network) {
-            usb_network = true;
-            set_usb_network(true);
-        }
-        if (usb_network) {
-            ImGui::Text("SSH: root@192.168.36.1");
-            std::string address = get_usb_address();
-            if (address.empty()) {
-                ImGui::Text("Internet: share the PC's connection");
-            } else {
-                ImGui::Text("Internet: %s", address.c_str());
+            section_headear("USB");
+            if (ImGui::RadioButton("Files (MTP)", !usb_network) && usb_network) {
+                usb_network = false;
+                set_usb_network(false);
             }
-        }
+            ImGui::SameLine();
+            if (ImGui::RadioButton("Network", usb_network) && !usb_network) {
+                usb_network = true;
+                set_usb_network(true);
+            }
+            if (usb_network) {
+                ImGui::Text("SSH: root@192.168.36.1");
+                std::string address = get_usb_address();
+                if (address.empty()) {
+                    ImGui::Text("Internet: share the PC's connection");
+                } else {
+                    ImGui::Text("Internet: %s", address.c_str());
+                }
+            }
 
-        if (ImGui::Button("System Settings")) {
-            // CPU Governer [select box]
-            // CPU info [label]
-            // Ram info [label]
-            // Show free space on SD card
-            // Maybe move this to a dedicated System Info app?
-        }
-        if (ImGui::Button("Input Settings")) {
-            // Swap A/B [toggle]
-            // Input Tester (maybe this should be it's own app?)
-        }
-        if (ImGui::Button("Date/Time")) {
-            // Set date
-            // Set Time
-        }
+            if (ImGui::Button("Hardware Information")) {
+                show_hardware_info = true;
+            }
+            if (ImGui::Button("Input Settings")) {
+                // Input settings will be implemented separately.
+            }
+            if (ImGui::Button("Date/Time")) {
+                // Date and time settings will be implemented separately.
+            }
 
-        ImGui::Spacing();
-        if (ImGui::Button("Exit Application")) {
-            running = false;
+            ImGui::Spacing();
+            if (ImGui::Button("Exit Application")) {
+                running = false;
+            }
         }
 
         ImGui::End();
