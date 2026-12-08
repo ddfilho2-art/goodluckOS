@@ -40,6 +40,15 @@ echo
 echo "CPU identity:"
 grep -E '^(processor|model name|BogoMIPS|Features|Hardware|Revision)[[:space:]]*:' /proc/cpuinfo 2>/dev/null
 
+section "DEVICE TREE RAM DECLARATION"
+for f in /proc/device-tree/memory/reg /proc/device-tree/memory@40000000/reg /sys/firmware/devicetree/base/memory@40000000/reg; do
+    if [ -r "$f" ]; then
+        echo "$f (raw big-endian cells):"
+        od -An -tx1 "$f" 2>/dev/null
+        break
+    fi
+done
+
 section "CPU FREQUENCY AND GOVERNOR"
 for d in /sys/devices/system/cpu/cpufreq/policy* /sys/devices/system/cpu/cpu0/cpufreq; do
     [ -d "$d" ] || continue
