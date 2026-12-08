@@ -28,6 +28,13 @@ ICON=/usr/share/icons/system-settings.png
 
 [ENTRY]
 CATEGORY=System
+NAME=Hardware & USB Report
+DESCRIPTION=Collect CPU, memory, GPU, audio, battery, temperature, storage and USB diagnostics
+TERMINAL=1
+COMMAND=doas evsieve --input /dev/input/event2 grab --map btn:dpad_up key:up --map btn:dpad_down key:down --map btn:dpad_left key:pageup --map btn:dpad_right key:pagedown --map btn:south key:q --output repeat=enable & doas sh /usr/local/bin/ga36-diagnostics.sh; less -m /home/player/GA36-diagnostics.txt
+
+[ENTRY]
+CATEGORY=System
 NAME=Resize Home
 DESCRIPTION=Resize your HOME partition
 COMMAND=resize-home
