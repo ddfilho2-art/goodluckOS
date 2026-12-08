@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - dev/mesa-softpipe
+      - dev/hardware-info
     paths:
       - "rootfs/**"
       - ".github/workflows/rootfs-experimental.yml"
