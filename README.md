@@ -20,3 +20,12 @@ O primeiro workflow compila somente o rootfs. Ele não grava cartões, não usa 
 O patch softpipe é experimental: habilitar o driver não garante que cada aplicação consiga selecioná-lo, nem que o desempenho seja útil no A33. O Lima continua sendo o driver gráfico principal.
 
 Consulte `docs/EXPERIMENTAL-PLAN.md` para critérios e próximos passos.
+
+
+## Branches
+
+- `main`: workspace overview.
+- `upstream/main`: read-only mirror of the pinned CodeZombie upstream source, populated by GitHub Actions.
+- `experimental/mesa-softpipe`: isolated Buildroot/Mesa experiment and rootfs CI.
+
+The experimental branch is not a flashable release. Use it for source review and CI artifacts only.
