@@ -116,6 +116,20 @@ else
     echo "USB mode file/helper unavailable"
 fi
 echo
+echo "Platform USB controller devices and bound drivers:"
+for d in /sys/bus/platform/devices/*usb* /sys/bus/platform/devices/*musb*; do
+    [ -e "$d" ] || continue
+    echo "-- $d --"
+    readlink -f "$d/driver" 2>/dev/null
+    [ -r "$d/uevent" ] && cat "$d/uevent"
+done
+echo
+echo "USB role-switch state:"
+for f in /sys/class/usb_role/*/role; do
+    [ -r "$f" ] && printf '%s: %s\n' "$f" "$(cat "$f")"
+done
+show_file "debugfs USB device/controller view" /sys/kernel/debug/usb/devices
+
 for d in /sys/class/udc/*; do
     [ -e "$d" ] || continue
     echo "-- $(basename "$d") --"
