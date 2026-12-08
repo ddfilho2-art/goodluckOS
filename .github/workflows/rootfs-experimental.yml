@@ -1,0 +1,45 @@
+name: Build experimental A33 rootfs
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dev/mesa-softpipe
+    paths:
+      - "rootfs/**"
+      - ".github/workflows/rootfs-experimental.yml"
+      - "docs/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a33-rootfs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-rootfs:
+    name: Build rootfs with Buildroot 2026.11
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build root filesystem
+        working-directory: rootfs
+        run: |
+          docker compose run --build --rm goodluck-builder bash -lc "/src/scripts/configure.sh && /src/scripts/build.sh"
+
+      - name: Upload experimental rootfs and configuration
+        uses: actions/upload-artifact@v4
+        with:
+          name: goodluckos-a33-rootfs-buildroot-2026.11
+          path: |
+            rootfs/out/images/rootfs.tar
+            rootfs/out/.config
+          if-no-files-found: error
+          retention-days: 7
