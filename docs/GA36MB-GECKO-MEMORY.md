@@ -73,3 +73,19 @@ A leitura mais prudente agora é: **1 GB é uma possibilidade real para unidades
 ## Ajuste na interface de diagnóstico
 
 A aba Memory exibe a capacidade declarada pelo Device Tree e a RAM utilizável pelo Linux lado a lado. Foi corrigida também a tentativa de abrir o nó alternativo `memory@40000000/reg` quando `memory/reg` não existe.
+
+
+## Como interpretar a marcação do chip
+
+Se conseguirmos ler a primeira linha do encapsulamento, ela pode resolver a dúvida sem precisar dessoldar nada. Como exemplo, nas famílias Samsung DDR3:
+
+- `K4B4G1646D`: componente de **4 Gbit, organização x16** — capacidade de 512 MiB por chip. Dois chips iguais totalizam 1 GiB.
+- `K4B2G1646F`: componente de **2 Gbit, organização x16** — capacidade de 256 MiB por chip. Dois chips iguais totalizam 512 MiB.
+
+Referências do fabricante:
+- [Samsung K4B4G1646D — datasheet 4Gb DDR3L x16](https://download.semiconductor.samsung.com/resources/data-sheet/DS_K4B4G1646D_BY_M_Rev1_02-0.pdf)
+- [Samsung K4B2G1646F — datasheet 2Gb DDR3L x16](https://uttc.com.tw/wp-content/uploads/2025/12/x16_2G_F_DDR3_Samsung_Spec_Rev1.0_Jan.16.pdf)
+
+Esses são exemplos de códigos, não uma identificação dos chips instalados no console. Outras marcas e densidades também são possíveis. A capacidade indicada em Gbit é convertida para bytes dividindo por 8. A largura x16 descreve a organização do componente, não a capacidade total da placa.
+
+Para ler sem remover os componentes: com o aparelho desligado, iluminar a região de lado com uma lanterna e usar o modo macro de outro celular, tentando fotografar a marcação em ângulo. A carcaça fumê pode ser a única barreira visual; não é necessário remover a blindagem nem dessoldar os chips.
