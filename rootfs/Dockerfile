@@ -8,7 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN mkdir /src
 WORKDIR /src
-RUN git clone --depth 1 -b 2026.08-rc2 https://gitlab.com/buildroot.org/buildroot.git buildroot
+RUN git clone --depth 1 -b 2026.11 https://gitlab.com/buildroot.org/buildroot.git buildroot
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
