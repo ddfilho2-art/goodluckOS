@@ -58,3 +58,18 @@ Interpretação:
 ## Evidência física ainda necessária
 
 Para concluir a capacidade física, precisamos do part number legível de cada DRAM ou de uma leitura/relatório confiável do controlador/bootloader original. Como a carcaça é fumê e dificulta a leitura, uma foto macro com luz rasante ou o relatório de memória da firmware original podem ajudar. Não é necessário desmontar ou remover componentes.
+
+
+## Evidência adicional sobre placas com dois encapsulamentos
+
+Relatos públicos recentes ajudam a refinar a hipótese, mas não permitem concluir a capacidade do console só pela fotografia:
+
+- Um relato específico da GA36-MB V1.2-20260416 afirma que existem unidades A33 com 512 MB e outras com 1 GB: https://www.reddit.com/r/R36S/comments/1w2i8em/r36s_ga36mb_v1220260416_emuelec_no_roms/ . O autor não publicou, nesse texto, os códigos dos chips nem uma comparação controlada dos dois exemplares.
+- Um relato de outra revisão, GA36-MB V1.1-20251025, afirma ter encontrado dois chips Samsung K4B4G16 e interpreta a configuração como 1 GB: https://www.reddit.com/r/R36S/comments/1uws6ni/my_experience_with_a_clone_r36s_ga36mb_v11_opened/ . Porém, esse mesmo relato afirma que o SoC seria RK3326, enquanto a identificação de software da variante A33 é incompatível com essa afirmação. Portanto, é uma pista sobre a capacidade possível de dois chips, não uma prova sobre a sua placa A33 Gecko.
+- Um guia fotográfico de uma GA36-MB V1.2 mostra dois encapsulamentos na placa, mas não identifica a capacidade de cada um: https://roaster-hyun.tistory.com/entry/R36S-%ED%81%B4%EB%A1%A0-R36S-GA36-MB-V12-20260416-%EB%A9%94%EC%9D%B8%EB%B3%B4%EB%93%9C-%EC%B9%A9-%EC%97%90%EB%AE%AC%EB%A0%89-47%EB%B2%84%EC%A0%84-%ED%94%8C%EB%9E%98%EC%8B%B1-%EC%84%B8%ED%8C%85-%EA%B0%80%EC%9D%B4%EB%93%9C .
+
+A leitura mais prudente agora é: **1 GB é uma possibilidade real para unidades GA36-MB V1.2 A33; os dois encapsulamentos tornam essa hipótese plausível, mas não a confirmam**. Devemos medir o console e, se possível, identificar o código dos chips antes de modificar o Device Tree.
+
+## Ajuste na interface de diagnóstico
+
+A aba Memory exibe a capacidade declarada pelo Device Tree e a RAM utilizável pelo Linux lado a lado. Foi corrigida também a tentativa de abrir o nó alternativo `memory@40000000/reg` quando `memory/reg` não existe.
