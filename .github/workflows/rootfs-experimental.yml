@@ -1,4 +1,4 @@
-name: Build experimental A33 rootfs
+name: Build experimental A33 rootfs and HOME payload
 
 on:
   workflow_dispatch:
@@ -6,8 +6,10 @@ on:
     branches:
       - dev/mesa-softpipe
       - dev/hardware-info
+      - integration/ga36-suite
     paths:
       - "rootfs/**"
+      - "home/**"
       - ".github/workflows/rootfs-experimental.yml"
       - "docs/**"
 
@@ -15,12 +17,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: a33-rootfs-${{ github.ref }}
+  group: a33-experimental-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build-rootfs:
-    name: Build rootfs with Buildroot 2026.11
+    name: Buildroot 2026.11 and HOME payload
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -35,12 +37,25 @@ jobs:
         run: |
           docker compose run --build --rm goodluck-builder bash -lc "/src/scripts/configure.sh && /src/scripts/build.sh"
 
-      - name: Upload experimental rootfs and configuration
+      - name: Build HOME payload (including pinned Kennel frontend)
+        working-directory: home
+        run: ./build.sh
+
+      - name: Verify HOME payload
+        run: |
+          tar -tf home/out/home.tar | grep -Fq './ports/kennel/kennel'
+          tar -tf home/out/home.tar | grep -Fq './.local/share/applications/kennel.puppy'
+          tar -tf home/out/home.tar | grep -Fq './ports/kennel/platforms/goodluckos.ini'
+          grep -Fq 'Release: v1.2.0' home/out/home-manifest.txt
+
+      - name: Upload experimental rootfs, HOME and provenance
         uses: actions/upload-artifact@v4
         with:
-          name: goodluckos-a33-rootfs-buildroot-2026.11
+          name: goodluckos-a33-rootfs-home-buildroot-2026.11
           path: |
             rootfs/out/images/rootfs.tar
             rootfs/out/.config
+            home/out/home.tar
+            home/out/home-manifest.txt
           if-no-files-found: error
           retention-days: 7
