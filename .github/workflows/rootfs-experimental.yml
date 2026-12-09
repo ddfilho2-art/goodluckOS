@@ -37,15 +37,19 @@ jobs:
         run: |
           docker compose run --build --rm goodluck-builder bash -lc "/src/scripts/configure.sh && /src/scripts/build.sh"
 
+      - name: Preserve Buildroot configuration
+        run: cp rootfs/out/.config rootfs/out/buildroot.config
+
       - name: Build HOME payload (including pinned Kennel frontend)
         working-directory: home
         run: ./build.sh
 
       - name: Verify HOME payload
         run: |
-          tar -tf home/out/home.tar | grep -Fq './ports/kennel/kennel'
-          tar -tf home/out/home.tar | grep -Fq './.local/share/applications/kennel.puppy'
-          tar -tf home/out/home.tar | grep -Fq './ports/kennel/platforms/goodluckos.ini'
+          tar -tf home/out/home.tar > "$RUNNER_TEMP/home-files.txt"
+          grep -Fxq './ports/kennel/kennel' "$RUNNER_TEMP/home-files.txt"
+          grep -Fxq './.local/share/applications/kennel.puppy' "$RUNNER_TEMP/home-files.txt"
+          grep -Fxq './ports/kennel/platforms/goodluckos.ini' "$RUNNER_TEMP/home-files.txt"
           grep -Fq 'Release: v1.2.0' home/out/home-manifest.txt
 
       - name: Upload experimental rootfs, HOME and provenance
@@ -54,7 +58,7 @@ jobs:
           name: goodluckos-a33-rootfs-home-buildroot-2026.11
           path: |
             rootfs/out/images/rootfs.tar
-            rootfs/out/.config
+            rootfs/out/buildroot.config
             home/out/home.tar
             home/out/home-manifest.txt
           if-no-files-found: error
