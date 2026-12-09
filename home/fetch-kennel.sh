@@ -71,9 +71,11 @@ with zipfile.ZipFile(archive) as zf:
             raise SystemExit(f"ZIP path escapes HOME staging: {info.filename}")
         members.append((info, destination, stat.S_IMODE(mode)))
 
-    # Avoid silently replacing any pre-existing HOME files.
-    for _, destination, _ in members:
+    # Preserve existing HOME directories, but never overwrite existing files.
+    for info, destination, _ in members:
         if destination.exists():
+            if info.is_dir() and destination.is_dir():
+                continue
             raise SystemExit(f"refusing to overwrite existing HOME path: {destination.relative_to(root)}")
 
     for info, destination, mode in members:

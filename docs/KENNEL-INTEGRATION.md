@@ -3,7 +3,7 @@
 ## What is bundled
 
 The HOME payload includes the upstream GoodLuckOS build of **kennel v1.2.0** from
-[ rincewindcz/kennel ](https://github.com/rincewindcz/kennel). The pinned release asset is
+[rincewindcz/kennel](https://github.com/rincewindcz/kennel). The pinned release asset is
 `kennel-glos.zip`, SHA-256:
 
 `682bdc383984f334d5841071cca98cf303e6950206e47a913fdb6dc6e3775be7`

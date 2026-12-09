@@ -34,7 +34,7 @@ cp -a "$overlay/." "$staging/"
 install -m 0644 "$repo/licenses/kennel-MIT-LICENSE.txt" "$staging/ports/kennel/LICENSE"
 
 cat > "$staging/ports/kennel/GOODLUCKOS-INTEGRATION.txt" <<'EOF'
-Bundled by dd f ilho2-art/goodluckOS.
+Bundled by ddfilho2-art/goodluckOS.
 Upstream: https://github.com/rincewindcz/kennel
 Release: v1.2.0
 Asset: kennel-glos.zip
