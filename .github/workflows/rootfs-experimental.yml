@@ -38,7 +38,13 @@ jobs:
           docker compose run --build --rm goodluck-builder bash -lc "/src/scripts/configure.sh && /src/scripts/build.sh"
 
       - name: Preserve Buildroot configuration
-        run: cp rootfs/out/.config rootfs/out/buildroot.config
+        run: |
+          set -euo pipefail
+          test -s rootfs/out/.config
+          sudo install -D -m 0644 rootfs/out/.config rootfs/out/buildroot.config
+          sudo chown "$(id -u):$(id -g)" rootfs/out/buildroot.config
+          cmp -s rootfs/out/.config rootfs/out/buildroot.config
+          echo "Buildroot configuration preserved and verified."
 
       - name: Build HOME payload (including pinned Kennel frontend)
         working-directory: home
