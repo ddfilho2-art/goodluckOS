@@ -1,0 +1,6 @@
+GA36 Control Center vendored source
+Upstream repository: https://github.com/ddfilho2-art/ga36control
+Upstream branch: feature/0.3.0-gpu-benchmark
+Pinned source commit: 91ce1f5a5b892368f77291b7a8b3546b8d7aa48e
+The C++ application and benchmark are compiled by this GoodLuckOS Buildroot tree.
+The matching ImGui runtime is copied into the application's private HOME directory.
