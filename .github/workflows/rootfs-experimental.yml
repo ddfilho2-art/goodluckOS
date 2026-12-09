@@ -57,6 +57,14 @@ jobs:
           grep -Fxq './.local/share/applications/kennel.puppy' "$RUNNER_TEMP/home-files.txt"
           grep -Fxq './ports/kennel/platforms/goodluckos.ini' "$RUNNER_TEMP/home-files.txt"
           grep -Fq 'Release: v1.2.0' home/out/home-manifest.txt
+          grep -Fxq './.local/share/applications/ga36-control-center.puppy' "$RUNNER_TEMP/home-files.txt"
+          grep -Fxq './.local/share/ga36-control-center/launch.sh' "$RUNNER_TEMP/home-files.txt"
+          grep -Fxq './.local/share/ga36-control-center/ga36-control-center' "$RUNNER_TEMP/home-files.txt"
+          grep -Fxq './.local/share/ga36-control-center/ga36-gpu-benchmark' "$RUNNER_TEMP/home-files.txt"
+          grep -Fxq './.local/share/ga36-control-center/lib/libimgui.so' "$RUNNER_TEMP/home-files.txt"
+          grep -Fxq './.local/share/ga36-control-center/diagnostics/cma-lima-snapshot.sh' "$RUNNER_TEMP/home-files.txt"
+          grep -Fq 'GA36 Control Center:' home/out/home-manifest.txt
+          grep -Fq '91ce1f5a5b892368f77291b7a8b3546b8d7aa48e' home/out/home-manifest.txt
 
       - name: Upload experimental rootfs, HOME and provenance
         uses: actions/upload-artifact@v4
