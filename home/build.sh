@@ -47,6 +47,7 @@ tar -cvf "$out/home.tar" -C "$staging" .
 cat > "$out/home-manifest.txt" <<'EOF'
 GoodLuckOS HOME payload
 Includes the pinned upstream kennel v1.2.0 GoodLuckOS package.
+Release: v1.2.0
 Upstream: https://github.com/rincewindcz/kennel
 Release asset: kennel-glos.zip
 Release asset SHA-256: 682bdc383984f334d5841071cca98cf303e6950206e47a913fdb6dc6e3775be7
