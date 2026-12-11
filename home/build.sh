@@ -52,7 +52,7 @@ Upstream: https://github.com/rincewindcz/kennel
 Release asset: kennel-glos.zip
 Release asset SHA-256: 682bdc383984f334d5841071cca98cf303e6950206e47a913fdb6dc6e3775be7
 Puppy remains the default boot launcher; kennel is installed as an optional launcher.
-Rhododendron/Panel 2 is a device-test target, not a compatibility result from CI.
+Identified target: GA36-MB A33 Gecko (original script.bin SHA-256: f6b72e9705f528c42ca5bef7ee39fddfd9ddc5369d365c17324ca6d9f8770898).\nDisplay target: Panel 2. Panel compatibility still requires validation on the physical console.
 EOF
 
 echo "created $out/home.tar ($(du -h "$out/home.tar" | cut -f1))"
