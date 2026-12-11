@@ -1,0 +1,66 @@
+name: Build GA36-MB A33 Panel 2 kernel
+
+on:
+  push:
+    branches:
+      - build/ga36-panel2-kernel
+    paths:
+      - "kernel/**"
+      - ".github/workflows/kernel-panel2-build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ga36-a33-panel2-kernel
+  cancel-in-progress: true
+
+jobs:
+  build-kernel:
+    name: Linux 7.2.9 — A33 Panel 2 boot image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build kernel and panel device trees
+        working-directory: kernel
+        run: |
+          set -euo pipefail
+          docker buildx build --progress plain --file Dockerfile --output type=local,dest=out .
+
+      - name: Verify A33 Panel 2 deliverables
+        working-directory: kernel
+        run: |
+          set -euo pipefail
+          test -s out/android_boot_a33_panel2.img
+          test -s out/dtb/ga36mb-a33-panel2.dtb
+          test -s out/kernel_config.txt
+          file out/android_boot_a33_panel2.img out/dtb/ga36mb-a33-panel2.dtb
+          grep -E '^(CONFIG_DRM_LIMA|CONFIG_DRM_PANEL_JD9366|CONFIG_GA36MB_GAMEPAD|CONFIG_ZRAM|CONFIG_USB_MUSB_SUNXI)=' out/kernel_config.txt
+          {
+            echo "Repository: ${GITHUB_REPOSITORY}"
+            echo "Commit: ${GITHUB_SHA}"
+            echo "Kernel source: Linux v7.2.9"
+            echo "Target: Allwinner A33 / GA36-MB Gecko / Panel 2"
+            echo "Boot image: android_boot_a33_panel2.img"
+            echo "Device tree: ga36mb-a33-panel2.dtb"
+            echo
+            sha256sum out/android_boot_a33_panel2.img out/dtb/ga36mb-a33-panel2.dtb out/kernel_config.txt
+          } > out/kernel-build-manifest.txt
+
+      - name: Upload A33 Panel 2 kernel artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ga36mb-a33-panel2-kernel-linux-7.2.9
+          path: |
+            kernel/out/android_boot_a33_panel2.img
+            kernel/out/dtb/ga36mb-a33-panel2.dtb
+            kernel/out/kernel_config.txt
+            kernel/out/kernel-build-manifest.txt
+          if-no-files-found: error
+          retention-days: 14
