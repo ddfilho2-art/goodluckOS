@@ -36,6 +36,12 @@ LIBRETRO_CORES_POST_EXTRACT_HOOKS += LIBRETRO_CORES_RUN_FETCH
 define LIBRETRO_CORES_BUILD_CMDS
 	# Force the target profile to Linux ARMv7 hard-float + NEON; the build
 	# runner itself is x86_64 and must never determine the core architecture.
+	# Mupen64Plus-Next must link against the device's OpenGL ES 2 stack,
+	# not desktop libGL (the clone uses the Lima/Mali-400 GLES path).
+	sed -i 's/^FORCE_GLES ?= 0$/FORCE_GLES ?= 1/' $(@D)/libretro-mupen64plus_next/Makefile
+	grep -q '^FORCE_GLES ?= 1$' $(@D)/libretro-mupen64plus_next/Makefile
+
+	# Cross-build every libretro-super core using the A33 target profile.
 	cd $(@D) && \
 		ARCH=armv7l platform=linux-armv7-neon \
 		CC="$(TARGET_CC)" \

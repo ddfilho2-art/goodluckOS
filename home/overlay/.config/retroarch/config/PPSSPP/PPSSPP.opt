@@ -1,0 +1,8 @@
+ppsspp_cpu_core = "JIT"
+ppsspp_fast_memory = "enabled"
+ppsspp_internal_resolution = "480x272"
+ppsspp_auto_frameskip = "enabled"
+ppsspp_frameskip = "disabled"
+ppsspp_texture_anisotropic_filtering = "disabled"
+ppsspp_spline_quality = "Low"
+ppsspp_inflight_frames = "Up to 1"
