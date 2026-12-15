@@ -55,18 +55,30 @@ jobs:
             flycast_libretro.so
             ppsspp_libretro.so
           )
+          command -v readelf >/dev/null
           for core in "${cores[@]}"; do
-            test -s "rootfs/out/target/usr/lib/libretro/$core" || {
+            core_path="rootfs/out/target/usr/lib/libretro/$core"
+            test -s "$core_path" || {
               echo "Missing libretro core: $core"
+              exit 1
+            }
+            elf_header="$(readelf -h "$core_path")"
+            grep -Eq 'Class:[[:space:]]+ELF32' <<<"$elf_header" || {
+              echo "Core is not a 32-bit ELF: $core"
+              exit 1
+            }
+            grep -Eq 'Machine:[[:space:]]+ARM' <<<"$elf_header" || {
+              echo "Core is not an ARM binary: $core"
               exit 1
             }
           done
           launcher="rootfs/out/target/usr/share/puppy/apps.puppy"
-          grep -Fq 'dosbox_pure_libretro.so' "$launcher"
-          grep -Fq 'melonds_libretro.so' "$launcher"
-          grep -Fq 'mupen64plus_next_libretro.so' "$launcher"
-          grep -Fq 'flycast_libretro.so' "$launcher"
-          grep -Fq 'yabause_libretro.so' "$launcher"
+          for core in "${cores[@]}"; do
+            grep -Fq "$core" "$launcher" || {
+              echo "Launcher missing core mapping: $core"
+              exit 1
+            }
+          done
           filters="rootfs/out/target/usr/lib/retroarch/filters/video"
           for filter in 2xsai.so super2xsai.so supereagle.so 2xbr.so blargg_ntsc_snes.so; do
             test -s "$filters/$filter" || {
@@ -86,12 +98,24 @@ jobs:
           cmp -s rootfs/out/.config rootfs/out/buildroot.config
           echo "Buildroot configuration preserved and verified."
 
+      - name: Validate HOME build scripts
+        run: |
+          set -euo pipefail
+          test -x home/build.sh
+          test -x home/fetch-kennel.sh
+          bash -n home/build.sh
+          bash -n home/fetch-kennel.sh
+
       - name: Build HOME payload (including pinned Kennel frontend)
         working-directory: home
-        run: ./build.sh
+        run: bash ./build.sh
 
       - name: Verify HOME payload
         run: |
+          set -euo pipefail
+          test -s home/out/home.tar
+          test -s home/out/home-manifest.txt
+          grep -Fq 'Display panel: inherited from the existing kernel' home/out/home-manifest.txt
           tar -tf home/out/home.tar > "$RUNNER_TEMP/home-files.txt"
           grep -Fxq './ports/kennel/kennel' "$RUNNER_TEMP/home-files.txt"
           grep -Fxq './.local/share/applications/kennel.puppy' "$RUNNER_TEMP/home-files.txt"
