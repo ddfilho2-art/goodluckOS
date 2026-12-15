@@ -22,12 +22,12 @@ LIBRETRO_MAJOR_CORES_LIST = \
 	pcsx_rearmed \
 	gambatte \
 	mupen64plus_next \
-	melonds \
 	yabause
 
 
 define LIBRETRO_CORES_RUN_FETCH
 	cd $(@D) && ./libretro-fetch.sh $(LIBRETRO_MAJOR_CORES_LIST)
+	cd $(@D) && ./libretro-fetch.sh melonds
 	cd $(@D) && ./libretro-fetch.sh mgba
 	cd $(@D) && ./libretro-fetch.sh flycast
 endef
@@ -41,7 +41,7 @@ define LIBRETRO_CORES_BUILD_CMDS
 	sed -i 's/^FORCE_GLES ?= 0/FORCE_GLES ?= 1/' $(@D)/libretro-mupen64plus_next/Makefile
 	grep -q '^FORCE_GLES ?= 1' $(@D)/libretro-mupen64plus_next/Makefile
 
-	# Cross-build every libretro-super core using the A33 target profile.
+	# Cross-build the cores supported by libretro-super's ARMv7 platform.
 	cd $(@D) && \
 		ARCH=armv7l platform=linux-armv7-neon \
 		CC="$(TARGET_CC)" \
@@ -52,6 +52,18 @@ define LIBRETRO_CORES_BUILD_CMDS
 		LDFLAGS="$(TARGET_LDFLAGS)" \
 		MAKE="$(MAKE)" \
 		./libretro-build.sh $(LIBRETRO_MAJOR_CORES_LIST)
+
+	# melonDS's Makefile does not recognize libretro-super's synthetic
+	# unix-armv7-hardfloat-neon platform string. It falls through to its
+	# Windows/MinGW branch, enables desktop OpenGL and then fails on GL/gl.h.
+	# Build melonDS through its Unix ARM32 branch instead: this uses the
+	# software 3D renderer and avoids a desktop-GL dependency on the A33.
+	$(MAKE) -C $(@D)/libretro-melonds -f Makefile platform=unix ARCH=armv7l clean
+	$(MAKE) -C $(@D)/libretro-melonds -f Makefile platform=unix ARCH=armv7l \
+		CC="$(TARGET_CC)" \
+		CXX="$(TARGET_CXX)" \
+		AR="$(TARGET_AR)"
+	test -s $(@D)/libretro-melonds/melonds_libretro.so
 
 	rm -rf $(@D)/libretro-mgba/build
 	mkdir -p $(@D)/libretro-mgba/build
@@ -69,8 +81,10 @@ define LIBRETRO_CORES_BUILD_CMDS
 			-DUSE_DISCORD_RPC=OFF
 	$(MAKE) -C $(@D)/libretro-mgba/build mgba_libretro
 
-	# Flycast cross-compiled for ARMv7 + GLES2. Hardware-accelerated Vulkan,
-	# desktop GL, host audio and optional heavyweight services stay disabled.
+	# Flycast's GLES2 renderer still needs its GL context/symbol layer.
+	# USE_GLES2 selects GLES2 sources and headers (not desktop GL); the
+	# USE_OPENGL code macro is also required so Renderer_if.cpp has a
+	# valid renderer case instead of an empty switch with a dangling default.
 	rm -rf $(@D)/libretro-flycast/build
 	$(HOST_DIR)/bin/cmake -S $(@D)/libretro-flycast -B $(@D)/libretro-flycast/build \
 		-DCMAKE_TOOLCHAIN_FILE=$(HOST_DIR)/share/buildroot/toolchainfile.cmake \
@@ -79,7 +93,7 @@ define LIBRETRO_CORES_BUILD_CMDS
 		-DLIBRETRO=ON \
 		-DUSE_GLES2=ON \
 		-DUSE_GLES=OFF \
-		-DUSE_OPENGL=OFF \
+		-DUSE_OPENGL=ON \
 		-DUSE_VULKAN=OFF \
 		-DUSE_OPENMP=OFF \
 		-DUSE_HOST_SDL=OFF \
@@ -96,11 +110,12 @@ define LIBRETRO_CORES_BUILD_CMDS
 		-DENABLE_CTEST=OFF \
 		-DTEST_AUTOMATION=OFF \
 		-DCMAKE_C_FLAGS="$(TARGET_CFLAGS)" \
-		-DCMAKE_CXX_FLAGS="$(TARGET_CXXFLAGS)" \
+		-DCMAKE_CXX_FLAGS="$(TARGET_CXXFLAGS) -DUSE_OPENGL" \
 		-DCMAKE_SHARED_LINKER_FLAGS="$(TARGET_LDFLAGS)"
 	$(MAKE) -C $(@D)/libretro-flycast/build
 
 	mkdir -p $(@D)/dist/unix
+	cp $(@D)/libretro-melonds/melonds_libretro.so $(@D)/dist/unix/melonds_libretro.so
 	cp $(@D)/libretro-mgba/build/mgba_libretro.so $(@D)/dist/unix/mgba_libretro.so
 	find $(@D)/libretro-flycast/build -type f -name flycast_libretro.so -exec cp -f {} $(@D)/dist/unix/flycast_libretro.so \;
 
