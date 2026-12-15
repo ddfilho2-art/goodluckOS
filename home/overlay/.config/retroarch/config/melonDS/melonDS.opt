@@ -1,0 +1,4 @@
+melonds_threaded_renderer = "enabled"
+melonds_opengl_renderer = "disabled"
+melonds_opengl_resolution = "1x native (256x192)"
+melonds_opengl_filtering = "nearest"

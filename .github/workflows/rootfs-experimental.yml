@@ -37,6 +37,37 @@ jobs:
         run: |
           docker compose run --build --rm goodluck-builder bash -lc "/src/scripts/configure.sh && /src/scripts/build.sh"
 
+      - name: Verify emulator binaries and launchers
+        run: |
+          set -euo pipefail
+          cores=(
+            fceumm_libretro.so
+            snes9x2005_libretro.so
+            genesis_plus_gx_libretro.so
+            quicknes_libretro.so
+            dosbox_pure_libretro.so
+            pcsx_rearmed_libretro.so
+            gambatte_libretro.so
+            mupen64plus_next_libretro.so
+            melonds_libretro.so
+            yabause_libretro.so
+            mgba_libretro.so
+            flycast_libretro.so
+            ppsspp_libretro.so
+          )
+          for core in "${cores[@]}"; do
+            test -s "rootfs/out/target/usr/lib/libretro/$core" || {
+              echo "Missing libretro core: $core"
+              exit 1
+            }
+          done
+          launcher="rootfs/out/target/usr/share/puppy/apps.puppy"
+          grep -Fq 'dosbox_pure_libretro.so' "$launcher"
+          grep -Fq 'melonds_libretro.so' "$launcher"
+          grep -Fq 'mupen64plus_next_libretro.so' "$launcher"
+          grep -Fq 'flycast_libretro.so' "$launcher"
+          grep -Fq 'yabause_libretro.so' "$launcher"
+
       - name: Preserve Buildroot configuration
         run: |
           set -euo pipefail

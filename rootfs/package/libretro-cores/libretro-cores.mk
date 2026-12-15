@@ -10,29 +10,34 @@ LIBRETRO_CORES_SITE_METHOD = git
 LIBRETRO_CORES_LICENSE = Various (GPL-2.0+, MIT, Non-Commercial)
 LIBRETRO_CORES_LICENSE_FILES = COPYING
 
-LIBRETRO_CORES_DEPENDENCIES = zlib host-cmake
+LIBRETRO_CORES_DEPENDENCIES = zlib host-cmake libgles
 
+# These cores are selected for the A33 / Cortex-A7 (ARMv7 + NEON).
 LIBRETRO_MAJOR_CORES_LIST = \
 	fceumm \
 	snes9x2005 \
 	genesis_plus_gx \
 	quicknes \
-	dosbox \
+	dosbox_pure \
 	pcsx_rearmed \
-	gambatte
-
-CMAKE_LIBRETRO_CORES_LIST = \
-	mgba
+	gambatte \
+	mupen64plus_next \
+	melonds \
+	yabause
 
 
 define LIBRETRO_CORES_RUN_FETCH
 	cd $(@D) && ./libretro-fetch.sh $(LIBRETRO_MAJOR_CORES_LIST)
-	cd $(@D) && ./libretro-fetch.sh $(CMAKE_LIBRETRO_CORES_LIST)
+	cd $(@D) && ./libretro-fetch.sh mgba
+	cd $(@D) && ./libretro-fetch.sh flycast
 endef
 LIBRETRO_CORES_POST_EXTRACT_HOOKS += LIBRETRO_CORES_RUN_FETCH
 
 define LIBRETRO_CORES_BUILD_CMDS
+	# Force the target profile to Linux ARMv7 hard-float + NEON; the build
+	# runner itself is x86_64 and must never determine the core architecture.
 	cd $(@D) && \
+		ARCH=armv7l platform=linux-armv7-neon \
 		CC="$(TARGET_CC)" \
 		CXX="$(TARGET_CXX)" \
 		AR="$(TARGET_AR)" \
@@ -58,8 +63,49 @@ define LIBRETRO_CORES_BUILD_CMDS
 			-DUSE_DISCORD_RPC=OFF
 	$(MAKE) -C $(@D)/libretro-mgba/build mgba_libretro
 
+	# Flycast cross-compiled for ARMv7 + GLES2. Hardware-accelerated Vulkan,
+	# desktop GL, host audio and optional heavyweight services stay disabled.
+	rm -rf $(@D)/libretro-flycast/build
+	$(HOST_DIR)/bin/cmake -S $(@D)/libretro-flycast -B $(@D)/libretro-flycast/build \
+		-DCMAKE_TOOLCHAIN_FILE=$(HOST_DIR)/share/buildroot/toolchainfile.cmake \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+		-DLIBRETRO=ON \
+		-DUSE_GLES2=ON \
+		-DUSE_GLES=OFF \
+		-DUSE_OPENGL=OFF \
+		-DUSE_VULKAN=OFF \
+		-DUSE_OPENMP=OFF \
+		-DUSE_HOST_SDL=OFF \
+		-DUSE_HOST_LIBZIP=OFF \
+		-DUSE_HOST_LIBCHDR=OFF \
+		-DUSE_ALSA=OFF \
+		-DUSE_LIBAO=OFF \
+		-DUSE_OSS=OFF \
+		-DUSE_PULSEAUDIO=OFF \
+		-DUSE_BREAKPAD=OFF \
+		-DUSE_LUA=OFF \
+		-DUSE_DISCORD=OFF \
+		-DUSE_LIBCDIO=OFF \
+		-DENABLE_CTEST=OFF \
+		-DTEST_AUTOMATION=OFF \
+		-DCMAKE_C_FLAGS="$(TARGET_CFLAGS)" \
+		-DCMAKE_CXX_FLAGS="$(TARGET_CXXFLAGS)" \
+		-DCMAKE_SHARED_LINKER_FLAGS="$(TARGET_LDFLAGS)"
+	$(MAKE) -C $(@D)/libretro-flycast/build
+
 	mkdir -p $(@D)/dist/unix
 	cp $(@D)/libretro-mgba/build/mgba_libretro.so $(@D)/dist/unix/mgba_libretro.so
+	find $(@D)/libretro-flycast/build -type f -name flycast_libretro.so -exec cp -f {} $(@D)/dist/unix/flycast_libretro.so \;
+
+	# Fail if any menu core was not actually produced.
+	set -e; for core in \
+		fceumm_libretro.so snes9x2005_libretro.so genesis_plus_gx_libretro.so \
+		quicknes_libretro.so dosbox_pure_libretro.so pcsx_rearmed_libretro.so \
+		gambatte_libretro.so mupen64plus_next_libretro.so melonds_libretro.so \
+		yabause_libretro.so mgba_libretro.so flycast_libretro.so; do \
+		test -s "$(@D)/dist/unix/$core" || { echo "ERROR: core not built: $core"; exit 1; }; \
+	done
 endef
 
 define LIBRETRO_CORES_INSTALL_TARGET_CMDS

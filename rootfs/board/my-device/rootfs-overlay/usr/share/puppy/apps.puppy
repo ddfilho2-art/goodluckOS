@@ -153,10 +153,10 @@ COMMAND=retroarch -L /usr/lib/libretro/fceumm_libretro.so %s
 NAME=DOSBox
 Description=DOS
 ENTRY_DIRECTORIES=/home/player/roms/dos;/media/external/roms/dos
-ENTRY_EXTENSIONS=exe;com;bat;conf;
+ENTRY_EXTENSIONS=zip;7z;dosz;exe;com;bat;conf
 ENTRY_ICONS_DIRECTORIES=/home/player/roms/dos/icons;/media/external/roms/dos/icons
-DEFAULT_ICON=/usr/share/icons/dos.png
-COMMAND=retroarch -L /usr/lib/libretro/dosbox_libretro.so %s
+DEFAULT_ICON=/usr/share/icons/retroarch.png
+COMMAND=retroarch -L /usr/lib/libretro/dosbox_pure_libretro.so %s
 
 [ARCHIVE]
 NAME=PSP
@@ -214,9 +214,37 @@ COMMAND=chocolate-doom -iwad %s
 
 [ARCHIVE]
 NAME=Nintendo DS
-Description=Nintendo DS
-ENTRY_DIRECTORIES=/home/player/roms/doom;/media/external/roms/nds
+Description=Nintendo DS (melonDS via RetroArch)
+ENTRY_DIRECTORIES=/home/player/roms/nds;/media/external/roms/nds
 ENTRY_EXTENSIONS=nds
-ENTRY_ICONS_DIRECTORIES=/home/player/roms/doom/icons;/media/external/roms/nds/icons
-DEFAULT_ICON=/usr/share/icons/nds.png
-COMMAND=dseperate %s
+ENTRY_ICONS_DIRECTORIES=/home/player/roms/nds/icons;/media/external/roms/nds/icons
+DEFAULT_ICON=/usr/share/icons/retroarch.png
+COMMAND=retroarch -L /usr/lib/libretro/melonds_libretro.so %s
+
+
+[ARCHIVE]
+NAME=Nintendo 64
+Description=N64 (Mupen64Plus-Next; perfil leve para A33)
+ENTRY_DIRECTORIES=/home/player/roms/n64;/media/external/roms/n64
+ENTRY_EXTENSIONS=z64;n64;v64;zip;7z
+ENTRY_ICONS_DIRECTORIES=/home/player/roms/n64/icons;/media/external/roms/n64/icons
+DEFAULT_ICON=/usr/share/icons/retroarch.png
+COMMAND=retroarch -L /usr/lib/libretro/mupen64plus_next_libretro.so %s
+
+[ARCHIVE]
+NAME=Dreamcast
+Description=Sega Dreamcast (Flycast; experimental no A33)
+ENTRY_DIRECTORIES=/home/player/roms/dreamcast;/media/external/roms/dreamcast
+ENTRY_EXTENSIONS=cdi;gdi;chd;cue
+ENTRY_ICONS_DIRECTORIES=/home/player/roms/dreamcast/icons;/media/external/roms/dreamcast/icons
+DEFAULT_ICON=/usr/share/icons/retroarch.png
+COMMAND=retroarch -L /usr/lib/libretro/flycast_libretro.so %s
+
+[ARCHIVE]
+NAME=Saturn
+Description=Sega Saturn (Yabause; experimental no A33)
+ENTRY_DIRECTORIES=/home/player/roms/saturn;/media/external/roms/saturn
+ENTRY_EXTENSIONS=cue;chd;iso
+ENTRY_ICONS_DIRECTORIES=/home/player/roms/saturn/icons;/media/external/roms/saturn/icons
+DEFAULT_ICON=/usr/share/icons/retroarch.png
+COMMAND=retroarch -L /usr/lib/libretro/yabause_libretro.so %s
