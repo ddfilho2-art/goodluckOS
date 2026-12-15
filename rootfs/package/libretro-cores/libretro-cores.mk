@@ -125,7 +125,7 @@ define LIBRETRO_CORES_BUILD_CMDS
 		quicknes_libretro.so dosbox_pure_libretro.so pcsx_rearmed_libretro.so \
 		gambatte_libretro.so mupen64plus_next_libretro.so melonds_libretro.so \
 		yabause_libretro.so mgba_libretro.so flycast_libretro.so; do \
-		test -s "$(@D)/dist/unix/$core" || { echo "ERROR: core not built: $core"; exit 1; }; \
+		test -s "$(@D)/dist/unix/$$core" || { echo "ERROR: core not built: $$core"; exit 1; }; \
 	done
 endef
 
