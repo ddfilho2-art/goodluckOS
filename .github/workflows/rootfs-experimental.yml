@@ -67,6 +67,15 @@ jobs:
           grep -Fq 'mupen64plus_next_libretro.so' "$launcher"
           grep -Fq 'flycast_libretro.so' "$launcher"
           grep -Fq 'yabause_libretro.so' "$launcher"
+          filters="rootfs/out/target/usr/lib/retroarch/filters/video"
+          for filter in 2xsai.so super2xsai.so supereagle.so 2xbr.so blargg_ntsc_snes.so; do
+            test -s "$filters/$filter" || {
+              echo "Missing RetroArch video filter: $filter"
+              exit 1
+            }
+          done
+          test -s "$filters/2xSaI.filt"
+          test -s "$filters/SuperEagle.filt"
 
       - name: Preserve Buildroot configuration
         run: |

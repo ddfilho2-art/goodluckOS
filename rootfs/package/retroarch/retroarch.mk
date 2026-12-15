@@ -211,8 +211,8 @@ define RETROARCH_INSTALL_TARGET_CMDS
     mkdir -p $(TARGET_DIR)/usr/lib/retroarch/filters/audio/
     mkdir -p $(TARGET_DIR)/usr/share/libretro/autoconfig/
     $(TARGET_MAKE_ENV) $(MAKE) $(TARGET_CONFIGURE_OPTS) -C $(@D) install
-    $(TARGET_MAKE_ENV) $(MAKE) $(TARGET_CONFIGURE_OPTS) PREFIX=$(TARGET_DIR) -C $(@D)/libretro-common/audio/dsp_filters install
-    $(TARGET_MAKE_ENV) $(MAKE) $(TARGET_CONFIGURE_OPTS) PREFIX=$(TARGET_DIR) -C $(@D)/gfx/video_filters install
+    $(TARGET_MAKE_ENV) $(MAKE) $(TARGET_CONFIGURE_OPTS) DESTDIR=$(TARGET_DIR) -C $(@D)/libretro-common/audio/dsp_filters install
+    $(TARGET_MAKE_ENV) $(MAKE) $(TARGET_CONFIGURE_OPTS) DESTDIR=$(TARGET_DIR) -C $(@D)/gfx/video_filters install
     $(INSTALL) -m 0644 -D $(RETROARCH_PKGDIR)/retroarch.cfg $(TARGET_DIR)/etc/retroarch.cfg
 endef
 
