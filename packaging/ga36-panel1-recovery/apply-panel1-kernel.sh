@@ -18,6 +18,7 @@ BACKUP_DIR=""
 DISK=""
 WRITE_STARTED=0
 SUCCESS=0
+IS_TEST="${GA36_AUTOMATED_TEST:-0}"
 fail(){ echo "ERRO: $*" >&2; exit 1; }
 need(){ command -v "$1" >/dev/null 2>&1 || fail "Comando ausente: $1"; }
 
@@ -54,7 +55,11 @@ KERNEL_BYTES="$(stat -c '%s' "$KERNEL_IMG")"
 KERNEL_SHA="$(sha256sum "$KERNEL_IMG" | awk '{print $1}')"
 
 DISK="$(readlink -f -- "$1")"
-[[ -b "$DISK" && "$(lsblk -dn -o TYPE "$DISK")" == "disk" ]] || fail "Informe um disco físico inteiro."
+[[ -b "$DISK" ]] || fail "Informe um disco inteiro."
+DISK_TYPE="$(lsblk -dn -o TYPE "$DISK")"
+if [[ "$DISK_TYPE" != "disk" ]]; then
+  [[ "$IS_TEST" == "1" && "$DISK_TYPE" == "loop" ]] || fail "Informe um disco físico inteiro."
+fi
 DISK_BYTES="$(blockdev --getsize64 "$DISK")"
 (( DISK_BYTES >= MIN_DISK_BYTES )) || fail "Disco menor que 200 GB. Operação bloqueada."
 [[ "$(blockdev --getro "$DISK")" == "0" ]] || fail "Disco em modo somente leitura."
@@ -100,7 +105,7 @@ echo "Kernel: Linux 7.3.8 / Allwinner A33 / Panel 1"
 echo "Imagem SHA-256: $KERNEL_SHA"
 echo "Backup do boot Panel 2: $BACKUP_DIR"
 echo "ROOTFS, HOME, MBR e partições NÃO serão alterados."
-if [[ "${GA36_AUTOMATED_TEST:-0}" == "1" ]]; then
+if [[ "$IS_TEST" == "1" ]]; then
   echo "Teste automatizado: confirmação dispensada."
 else
   read -r -p "Digite exatamente INSTALL-GA36-A33-PANEL1: " CONFIRM
