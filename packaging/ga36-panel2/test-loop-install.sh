@@ -69,7 +69,7 @@ BOOT_OFFSET=172032
 BOOT_MARKER='PREINSTALL_BOOT_REGION_MARKER'
 BOOT_MARKER_LEN="$(printf '%s' "$BOOT_MARKER" | wc -c)"
 printf '%s' "$BOOT_MARKER" | dd of="$LOOP" bs=1 seek=$((BOOT_OFFSET * 512)) conv=notrunc status=none
-sfdisk --dump "$LOOP" > "$WORK/partition-table-before.txt"
+sfdisk --dump "$LOOP" | sed -E 's|/dev/[[:alnum:]_.-]+|/dev/GA36_DISK|g' > "$WORK/partition-table-before.txt"
 
 TEST_PACKAGE="$WORK/test-package"
 cp -a "$PKG_DIR" "$TEST_PACKAGE"
@@ -77,7 +77,7 @@ cp -a "$PKG_DIR" "$TEST_PACKAGE"
 echo "Running installer against a sparse 256 GB loop image..."
 GA36_AUTOMATED_TEST=1 bash "$TEST_PACKAGE/install-ga36-panel2.sh" "$LOOP"
 
-sfdisk --dump "$LOOP" > "$WORK/partition-table-after-install.txt"
+sfdisk --dump "$LOOP" | sed -E 's|/dev/[[:alnum:]_.-]+|/dev/GA36_DISK|g' > "$WORK/partition-table-after-install.txt"
 cmp "$WORK/partition-table-before.txt" "$WORK/partition-table-after-install.txt"
 
 mount -t ext4 "$ROOT_PART" "$WORK/linux"
@@ -114,7 +114,7 @@ cmp "$TEST_PACKAGE/android_boot_a33_panel2.img" "$WORK/kernel-readback.img"
 echo "Running full rollback against the same sparse 256 GB loop image..."
 GA36_AUTOMATED_TEST=1 bash "$TEST_PACKAGE/rollback-ga36-panel2.sh" "$LOOP"
 
-sfdisk --dump "$LOOP" > "$WORK/partition-table-after-rollback.txt"
+sfdisk --dump "$LOOP" | sed -E 's|/dev/[[:alnum:]_.-]+|/dev/GA36_DISK|g' > "$WORK/partition-table-after-rollback.txt"
 cmp "$WORK/partition-table-before.txt" "$WORK/partition-table-after-rollback.txt"
 
 mount -t ext4 "$ROOT_PART" "$WORK/linux"
