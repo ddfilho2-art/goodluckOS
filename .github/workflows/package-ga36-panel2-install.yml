@@ -26,7 +26,7 @@ jobs:
       - name: Check out the reviewed packaging source
         uses: actions/checkout@v4
         with:
-          ref: bf9344f0af06b8999c3a6a87fe908ff002fa1976
+          ref: 8f0674bf04f43f88b0ecd63fc9d0d01c49345638
 
       - name: Install validation tools
         run: |
