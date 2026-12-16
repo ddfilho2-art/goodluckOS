@@ -91,7 +91,7 @@ cleanup() {
 trap cleanup EXIT
 mkdir -p "$WORK/home" "$WORK/linux"
 
-sfdisk --dump "$DISK" > "$WORK/partition-table-current.sfdisk"
+sfdisk --dump "$DISK" | sed -E 's|/dev/[[:alnum:]_.-]+|/dev/GA36_DISK|g' > "$WORK/partition-table-current.sfdisk"
 cmp -s "$BACKUP_DIR/partition-table-before.sfdisk" "$WORK/partition-table-current.sfdisk" || fail "A tabela de partições foi alterada desde o backup. Não é seguro restaurar automaticamente."
 
 echo
@@ -130,7 +130,7 @@ cmp -s "$BACKUP_DIR/linux-before.img" "$ROOT_PART" || fail "A conferência da pa
 cmp -s "$BACKUP_DIR/home-before.img" "$HOME_PART" || fail "A conferência da partição HOME restaurada falhou."
 dd if="$DISK" of="$WORK/boot-region-readback.img" bs=512 skip="$BOOT_OFFSET" count="$BOOT_SECTORS" status=none
 cmp -s "$BACKUP_DIR/boot-region-before.img" "$WORK/boot-region-readback.img" || fail "A conferência da área de boot restaurada falhou."
-sfdisk --dump "$DISK" > "$WORK/partition-table-after.sfdisk"
+sfdisk --dump "$DISK" | sed -E 's|/dev/[[:alnum:]_.-]+|/dev/GA36_DISK|g' > "$WORK/partition-table-after.sfdisk"
 cmp -s "$BACKUP_DIR/partition-table-before.sfdisk" "$WORK/partition-table-after.sfdisk" || fail "A tabela de partições mudou durante a restauração."
 
 echo
