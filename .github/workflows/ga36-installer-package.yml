@@ -1,0 +1,25 @@
+name: GA36 Panel 2 packaging workflow validation
+
+on:
+  push:
+    branches:
+      - release/ga36-panel2-card-installer
+    paths:
+      - ".github/workflows/ga36-installer-package.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-workflow:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Confirm workflow execution
+        run: |
+          set -euo pipefail
+          echo "GA36 installer packaging workflow was parsed and started."
+          test -s packaging/ga36-panel2/install-ga36-panel2.sh
+          test -s packaging/ga36-panel2/rollback-ga36-panel2.sh
