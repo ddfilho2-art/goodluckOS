@@ -1,0 +1,132 @@
+name: Package GA36 A33 Panel 1 kernel-only recovery
+
+on:
+  push:
+    branches:
+      - release/ga36-panel1-recovery
+    paths:
+      - "packaging/ga36-panel1-recovery/**"
+      - ".github/workflows/package-ga36-panel1-recovery.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ga36-panel1-kernel-recovery-package
+  cancel-in-progress: false
+
+jobs:
+  package-and-test:
+    name: Assemble and test Panel 1 kernel recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out recovery packaging source
+        uses: actions/checkout@v4
+
+      - name: Install validation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dosfstools e2fsprogs file shellcheck unzip util-linux zip
+
+      - name: Download the approved A33 Panel 1 Linux 7.3.8 kernel build
+        uses: actions/download-artifact@v4
+        with:
+          name: ga36mb-a33-panel1-kernel-linux-7.3.8
+          path: ${{ runner.temp }}/inputs/kernel-panel1
+          repository: ${{ github.repository }}
+          run-id: 49883971740
+          github-token: ${{ github.token }}
+
+      - name: Lint recovery scripts
+        run: |
+          set -euo pipefail
+          PKG=packaging/ga36-panel1-recovery
+          bash -n "$PKG/apply-panel1-kernel.sh"
+          bash -n "$PKG/restore-pre-panel1-kernel.sh"
+          bash -n "$PKG/test-loop-panel1-kernel.sh"
+          shellcheck "$PKG/apply-panel1-kernel.sh" "$PKG/restore-pre-panel1-kernel.sh" "$PKG/test-loop-panel1-kernel.sh"
+
+      - name: Assemble package from approved Panel 1 kernel
+        run: |
+          set -euo pipefail
+          KERNEL_ARTIFACT="${{ runner.temp }}/inputs/kernel-panel1"
+          PACKAGE_ROOT="${{ runner.temp }}/ga36-panel1-recovery"
+          PACKAGE_DIR="$PACKAGE_ROOT/GA36-GoodLuckOS-A33-Gecko-Panel1-Recovery"
+          SRC=packaging/ga36-panel1-recovery
+          mkdir -p "$PACKAGE_DIR/dtb"
+          test -s "$KERNEL_ARTIFACT/android_boot_a33_panel1.img"
+          test -s "$KERNEL_ARTIFACT/dtb/ga36mb-a33-panel1.dtb"
+          test -s "$KERNEL_ARTIFACT/kernel_config.txt"
+          test -s "$KERNEL_ARTIFACT/kernel-build-manifest.txt"
+          cp "$KERNEL_ARTIFACT/android_boot_a33_panel1.img" "$PACKAGE_DIR/"
+          cp "$KERNEL_ARTIFACT/dtb/ga36mb-a33-panel1.dtb" "$PACKAGE_DIR/dtb/"
+          cp "$KERNEL_ARTIFACT/kernel_config.txt" "$PACKAGE_DIR/"
+          cp "$KERNEL_ARTIFACT/kernel-build-manifest.txt" "$PACKAGE_DIR/"
+          cp "$SRC/apply-panel1-kernel.sh" "$PACKAGE_DIR/"
+          cp "$SRC/restore-pre-panel1-kernel.sh" "$PACKAGE_DIR/"
+          cp "$SRC/test-loop-panel1-kernel.sh" "$PACKAGE_DIR/"
+          cp "$SRC/README-RECUPERACAO-PT-BR.md" "$PACKAGE_DIR/"
+          chmod +x "$PACKAGE_DIR/"*.sh
+          grep -Fq "Commit: b893e00fed26028929fa9f7c6bf73aea886d7507" "$PACKAGE_DIR/kernel-build-manifest.txt"
+          grep -Fq "Kernel source: Linux v7.3.8" "$PACKAGE_DIR/kernel-build-manifest.txt"
+          grep -Fq "Target: Allwinner A33 / GA36-MB Gecko / Panel 1" "$PACKAGE_DIR/kernel-build-manifest.txt"
+          grep -Fq "ga36mb-a33-panel1.dtb" "$PACKAGE_DIR/kernel-build-manifest.txt"
+          test "$(head -c 8 "$PACKAGE_DIR/android_boot_a33_panel1.img")" = "ANDROID!"
+          file "$PACKAGE_DIR/android_boot_a33_panel1.img" "$PACKAGE_DIR/dtb/ga36mb-a33-panel1.dtb"
+          {
+            echo "Package: GA36-MB A33 Gecko Panel 1 kernel-only recovery"
+            echo "Kernel: Linux v7.3.8 / Allwinner A33 / GA36-MB Gecko / Panel 1"
+            echo "Kernel workflow run: 49883971740"
+            echo "Kernel source commit: b893e00fed26028929fa9f7c6bf73aea886d7507"
+            echo "DTS: ga36mb-a33-panel1.dts includes panel-1.dtsi (panel-id=1)"
+            echo "Target card: 256 GB; MBR/DOS; linux starts at sector 262144; HOME starts at sector 1048576"
+            echo "Change scope: reserved boot area only, sectors 172032 through 262143"
+            echo "Not modified: rootfs/ext4, HOME/vfat, MBR, partition starts/sizes"
+            echo "The updater saves the entire previous reserved boot area before writing."
+            echo "A separate pre-Panel2 full-card backup remains available from the preceding installation."
+          } > "$PACKAGE_DIR/PROVENIENCIA.txt"
+          (cd "$PACKAGE_DIR" && sha256sum android_boot_a33_panel1.img dtb/ga36mb-a33-panel1.dtb kernel_config.txt kernel-build-manifest.txt apply-panel1-kernel.sh restore-pre-panel1-kernel.sh test-loop-panel1-kernel.sh README-RECUPERACAO-PT-BR.md PROVENIENCIA.txt > SHA256SUMS.txt)
+          (cd "$PACKAGE_DIR" && sha256sum -c SHA256SUMS.txt)
+          echo "PACKAGE_ROOT=$PACKAGE_ROOT" >> "$GITHUB_ENV"
+          echo "PACKAGE_DIR=$PACKAGE_DIR" >> "$GITHUB_ENV"
+
+      - name: Test install, read-back, preservation and restore on sparse 256 GB card
+        run: |
+          set -euo pipefail
+          sudo bash "$PACKAGE_DIR/test-loop-panel1-kernel.sh" | tee "${{ runner.temp }}/panel1-recovery-test.log"
+          grep -Fq "PASS: 64 GB card rejected before any write" "${{ runner.temp }}/panel1-recovery-test.log"
+          grep -Fq "PASS: Panel 1 kernel-only write and read-back" "${{ runner.temp }}/panel1-recovery-test.log"
+          grep -Fq "PASS: rootfs, HOME and MBR remain byte-for-byte unchanged" "${{ runner.temp }}/panel1-recovery-test.log"
+          grep -Fq "PASS: previous boot region restored byte-for-byte" "${{ runner.temp }}/panel1-recovery-test.log"
+          printf '%s\n' \
+            "Result: PASS" \
+            "Target simulation: sparse 256 GB loop-backed MBR card" \
+            "Negative test: 64 GB medium rejected before write" \
+            "Write scope: reserved boot area only" \
+            "Read-back: Panel 1 image verified byte-for-byte" \
+            "Preservation: rootfs, HOME and MBR verified byte-for-byte unchanged" \
+            "Recovery: previous boot region restored byte-for-byte" \
+            "Physical microSD: not used" > "$PACKAGE_DIR/TEST-RESULTS.txt"
+          (cd "$PACKAGE_DIR" && sha256sum TEST-RESULTS.txt >> SHA256SUMS.txt)
+          (cd "$PACKAGE_DIR" && sha256sum -c SHA256SUMS.txt)
+
+      - name: Create and inspect recovery ZIP
+        run: |
+          set -euo pipefail
+          ZIP_NAME=GA36-GoodLuckOS-A33-Gecko-Panel1-Kernel-Recovery-256GB.zip
+          (cd "$PACKAGE_ROOT" && zip -q -r -9 "${{ runner.temp }}/$ZIP_NAME" GA36-GoodLuckOS-A33-Gecko-Panel1-Recovery)
+          unzip -t "${{ runner.temp }}/$ZIP_NAME"
+          (cd "${{ runner.temp }}" && sha256sum "$ZIP_NAME" > "$ZIP_NAME.sha256")
+          cat "${{ runner.temp }}/$ZIP_NAME.sha256"
+
+      - name: Upload tested Panel 1 recovery package
+        uses: actions/upload-artifact@v4
+        with:
+          name: GA36-GoodLuckOS-A33-Gecko-Panel1-Kernel-Recovery-256GB
+          path: |
+            ${{ runner.temp }}/GA36-GoodLuckOS-A33-Gecko-Panel1-Kernel-Recovery-256GB.zip
+            ${{ runner.temp }}/GA36-GoodLuckOS-A33-Gecko-Panel1-Kernel-Recovery-256GB.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
