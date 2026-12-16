@@ -14,7 +14,7 @@ cleanup(){
 }
 trap cleanup EXIT
 fail(){ echo "FAIL: $*" >&2; exit 1; }
-for c in truncate losetup sfdisk partprobe udevadm mkfs.ext4 mkfs.vfat blockdev dd cmp grep awk bash stat; do command -v "$c" >/dev/null 2>&1 || fail "missing $c"; done
+for c in truncate losetup sfdisk partprobe udevadm mkfs.ext4 mkfs.vfat blockdev dd cmp grep awk bash stat tail truncate; do command -v "$c" >/dev/null 2>&1 || fail "missing $c"; done
 [[ -s "$PKG_DIR/android_boot_a33_panel1.img" ]] || fail "Panel 1 image missing"
 
 # Negative test: the updater must reject an original-size 64 GB disk.
