@@ -24,10 +24,10 @@ for cmd in lsblk blkid blockdev findmnt mount umount mountpoint dd sync readlink
 done
 
 [[ -s "$PKG_DIR/last-backup-path.txt" ]] || fail "Não encontrei last-backup-path.txt. Não há backup registrado."
-BACKUP_DIR="$(cat "$PKG_DIR/last-backup-path.txt")"
+BACKUP_DIR="$(readlink -f -- "$(cat "$PKG_DIR/last-backup-path.txt")")"
 [[ -d "$BACKUP_DIR" ]] || fail "Pasta de backup não encontrada: $BACKUP_DIR"
 case "$BACKUP_DIR" in
-  "$PKG_DIR"/backup-before-panel2.*) ;;
+  "$PKG_DIR"/backup-before-panel2-*) ;;
   *) fail "O caminho de backup não pertence à pasta deste pacote. Operação bloqueada." ;;
 esac
 
