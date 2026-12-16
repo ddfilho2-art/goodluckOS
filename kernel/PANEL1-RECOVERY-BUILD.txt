@@ -1,0 +1,1 @@
+Dedicated recovery build target: Allwinner A33 / GA36-MB Gecko / Panel 1. This file deliberately triggers the Panel 1 recovery kernel workflow; the existing kernel source and DTS definitions are reused without changing the Panel 2 build branch.
