@@ -14,7 +14,7 @@ fail() { echo "ERRO: $*" >&2; exit 1; }
 [[ "$EUID" -eq 0 ]] || fail "Execute com sudo/root."
 [[ "$#" -eq 1 ]] || fail "Uso: sudo bash rollback-ga36-panel2.sh /dev/sdX (disco inteiro)."
 
-for cmd in lsblk blkid blockdev mount umount mountpoint dd sync readlink; do command -v "$cmd" >/dev/null 2>&1 || fail "Comando ausente: $cmd"; done
+for cmd in lsblk blkid blockdev mount umount mountpoint dd sync readlink tr basename cat awk sed env grep stat; do command -v "$cmd" >/dev/null 2>&1 || fail "Comando ausente: $cmd"; done
 [[ -s "$PKG_DIR/last-backup-path.txt" ]] || fail "Não encontrei last-backup-path.txt. Não há backup registrado."
 BACKUP_DIR="$(cat "$PKG_DIR/last-backup-path.txt")"
 [[ -d "$BACKUP_DIR" ]] || fail "Pasta de backup não encontrada: $BACKUP_DIR"
