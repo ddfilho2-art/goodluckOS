@@ -1,0 +1,1 @@
+The automated test harness may use loop-backed disks only when GA36_AUTOMATED_TEST=1. The restore helper now applies the same test-only loop-device allowance as the updater; normal physical-card operation remains limited to physical disks.
