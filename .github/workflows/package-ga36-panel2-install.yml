@@ -159,7 +159,7 @@ jobs:
           EOF
 
           (cd "$PACKAGE_DIR" && sha256sum rootfs.tar home.tar android_boot_a33_panel2.img dtb/ga36mb-a33-panel2.dtb buildroot.config home-manifest.txt kernel_config.txt kernel-build-manifest.txt PROVENIENCIA.txt install-ga36-panel2.sh rollback-ga36-panel2.sh README-INSTALACAO-PT-BR.md > SHA256SUMS.txt)
-          sha256sum -c "$PACKAGE_DIR/SHA256SUMS.txt"
+          (cd "$PACKAGE_DIR" && sha256sum -c SHA256SUMS.txt)
 
           echo "PACKAGE_DIR=$PACKAGE_DIR" >> "$GITHUB_ENV"
           echo "PACKAGE_ROOT=$PACKAGE_ROOT" >> "$GITHUB_ENV"
