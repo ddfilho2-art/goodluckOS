@@ -4,7 +4,9 @@
 #
 ################################################################################
 
-LIBRETRO_CORES_VERSION = origin/master
+# Pin libretro-super to the exact snapshot used by the successful core build
+# in Actions run #36; do not silently follow a moving origin/master branch.
+LIBRETRO_CORES_VERSION = 9665c82bc4e23a770ffaea3f17efca5d5153530c
 LIBRETRO_CORES_SITE = https://github.com/libretro/libretro-super.git
 LIBRETRO_CORES_SITE_METHOD = git
 LIBRETRO_CORES_LICENSE = Various (GPL-2.0+, MIT, Non-Commercial)
@@ -23,7 +25,6 @@ LIBRETRO_MAJOR_CORES_LIST = \
 	gambatte \
 	mupen64plus_next \
 	yabause
-
 
 define LIBRETRO_CORES_RUN_FETCH
 	cd $(@D) && ./libretro-fetch.sh $(LIBRETRO_MAJOR_CORES_LIST)

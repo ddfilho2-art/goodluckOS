@@ -37,7 +37,7 @@ jobs:
         run: |
           docker compose run --build --rm goodluck-builder bash -lc "/src/scripts/configure.sh && /src/scripts/build.sh"
 
-      - name: Verify emulator binaries and launchers
+      - name: Verify emulator binaries and Puppy launchers
         run: |
           set -euo pipefail
           cores=(
@@ -55,9 +55,26 @@ jobs:
             flycast_libretro.so
             ppsspp_libretro.so
           )
+          # QuickNES is shipped as an alternate NES core for manual RetroArch
+          # selection. Puppy intentionally launches FCEUmm as its default NES core.
+          launcher_cores=(
+            fceumm_libretro.so
+            snes9x2005_libretro.so
+            genesis_plus_gx_libretro.so
+            dosbox_pure_libretro.so
+            pcsx_rearmed_libretro.so
+            gambatte_libretro.so
+            mupen64plus_next_libretro.so
+            melonds_libretro.so
+            yabause_libretro.so
+            mgba_libretro.so
+            flycast_libretro.so
+            ppsspp_libretro.so
+          )
+          libretro_dir="rootfs/out/target/usr/lib/libretro"
           command -v readelf >/dev/null
           for core in "${cores[@]}"; do
-            core_path="rootfs/out/target/usr/lib/libretro/$core"
+            core_path="$libretro_dir/$core"
             test -s "$core_path" || {
               echo "Missing libretro core: $core"
               exit 1
@@ -72,13 +89,40 @@ jobs:
               exit 1
             }
           done
+
           launcher="rootfs/out/target/usr/share/puppy/apps.puppy"
-          for core in "${cores[@]}"; do
+          test -s "$launcher"
+          for core in "${launcher_cores[@]}"; do
             grep -Fq "$core" "$launcher" || {
-              echo "Launcher missing core mapping: $core"
+              echo "Puppy launcher is missing required core mapping: $core"
               exit 1
             }
           done
+
+          # Also reject stale menu references that point to an unbuilt core.
+          mapfile -t launcher_refs < <(grep -oE '[[:alnum:]_.+-]+_libretro\.so' "$launcher" | sort -u)
+          (("${#launcher_refs[@]}" > 0)) || {
+            echo "No libretro core references found in Puppy launcher"
+            exit 1
+          }
+          for referenced_core in "${launcher_refs[@]}"; do
+            known=false
+            for core in "${cores[@]}"; do
+              if [[ "$referenced_core" == "$core" ]]; then
+                known=true
+                break
+              fi
+            done
+            [[ "$known" == true ]] || {
+              echo "Puppy launcher references an unvalidated core: $referenced_core"
+              exit 1
+            }
+            test -s "$libretro_dir/$referenced_core" || {
+              echo "Puppy launcher references a missing core: $referenced_core"
+              exit 1
+            }
+          done
+
           filters="rootfs/out/target/usr/lib/retroarch/filters/video"
           for filter in 2xsai.so super2xsai.so supereagle.so 2xbr.so blargg_ntsc_snes.so; do
             test -s "$filters/$filter" || {
