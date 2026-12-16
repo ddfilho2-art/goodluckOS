@@ -179,7 +179,8 @@ jobs:
           ZIP_NAME="GA36-GoodLuckOS-A33-Gecko-Panel2-Linux7.3.8-256GB.zip"
           (cd "$PACKAGE_ROOT" && zip -q -r -9 "$RUNNER_TEMP/$ZIP_NAME" "GA36-GoodLuckOS-A33-Gecko-Panel2")
           unzip -t "$RUNNER_TEMP/$ZIP_NAME"
-          sha256sum "$RUNNER_TEMP/$ZIP_NAME" | tee "$RUNNER_TEMP/$ZIP_NAME.sha256"
+          (cd "$RUNNER_TEMP" && sha256sum "$ZIP_NAME" > "$ZIP_NAME.sha256")
+          cat "$RUNNER_TEMP/$ZIP_NAME.sha256"
 
       - name: Upload tested installation package
         uses: actions/upload-artifact@v4
