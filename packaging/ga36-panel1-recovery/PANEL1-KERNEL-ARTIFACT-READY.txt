@@ -1,0 +1,1 @@
+The approved Panel 1 kernel artifact is now available from Actions run 49883971740 (artifact 17041201330). This marker triggers package assembly and loop-backed validation after the build artifact has been uploaded.
