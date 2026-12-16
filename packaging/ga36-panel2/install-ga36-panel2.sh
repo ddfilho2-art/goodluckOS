@@ -188,7 +188,7 @@ dd if="$DISK" of="$BACKUP_DIR/boot-region-before.img" bs=512 skip="$BOOT_OFFSET"
 [[ "$(stat -c '%s' "$BACKUP_DIR/home-before.img")" -eq "$HOME_BYTES" ]] || fail "Backup integral da partição HOME ficou incompleto."
 [[ "$(stat -c '%s' "$BACKUP_DIR/boot-region-before.img")" -eq "$BOOT_BYTES" ]] || fail "Backup da área reservada de boot ficou incompleto."
 
-sfdisk --dump "$DISK" > "$BACKUP_DIR/partition-table-before.sfdisk"
+sfdisk --dump "$DISK" | sed -E 's|/dev/[[:alnum:]_.-]+|/dev/GA36_DISK|g' > "$BACKUP_DIR/partition-table-before.sfdisk"
 printf 'disk_bytes=%s\nroot_bytes=%s\nhome_bytes=%s\nboot_offset=%s\nboot_bytes=%s\n' "$DISK_BYTES" "$ROOT_BYTES" "$HOME_BYTES" "$BOOT_OFFSET" "$BOOT_BYTES" > "$BACKUP_DIR/backup-manifest.txt"
 (cd "$BACKUP_DIR" && sha256sum linux-before.img home-before.img boot-region-before.img partition-table-before.sfdisk backup-manifest.txt > SHA256SUMS.txt)
 (cd "$BACKUP_DIR" && sha256sum -c SHA256SUMS.txt)
@@ -224,7 +224,7 @@ dd if="$DISK" of="$WORK/kernel-readback.img" bs=512 skip="$BOOT_OFFSET" count="$
 truncate -s "$KERNEL_BYTES" "$WORK/kernel-readback.img"
 cmp -s "$KERNEL_IMG" "$WORK/kernel-readback.img" || fail "A verificação após gravar o kernel falhou."
 
-sfdisk --dump "$DISK" > "$WORK/partition-table-after.sfdisk"
+sfdisk --dump "$DISK" | sed -E 's|/dev/[[:alnum:]_.-]+|/dev/GA36_DISK|g' > "$WORK/partition-table-after.sfdisk"
 cmp -s "$BACKUP_DIR/partition-table-before.sfdisk" "$WORK/partition-table-after.sfdisk" || fail "A tabela de partições mudou inesperadamente."
 sync
 blockdev --flushbufs "$DISK"
