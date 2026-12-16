@@ -1,0 +1,1 @@
+The production updater accepts only physical disks. Loop block devices are accepted only when GA36_AUTOMATED_TEST=1 so CI can prove install, read-back and restore behavior on a sparse 256 GB virtual disk. No loop device is accepted by the normal manual flow.
