@@ -5,6 +5,7 @@ BOOT_OFFSET=172032
 BOOT_END=262144
 BOOT_SECTORS=$((BOOT_END - BOOT_OFFSET))
 BOOT_BYTES=$((BOOT_SECTORS * 512))
+IS_TEST="${GA36_AUTOMATED_TEST:-0}"
 fail(){ echo "ERRO: $*" >&2; exit 1; }
 need(){ command -v "$1" >/dev/null 2>&1 || fail "Comando ausente: $1"; }
 [[ "$EUID" -eq 0 ]] || fail "Execute com sudo/root."
@@ -12,7 +13,11 @@ need(){ command -v "$1" >/dev/null 2>&1 || fail "Comando ausente: $1"; }
 for c in lsblk blockdev dd sha256sum sfdisk sed cmp awk stat readlink cat; do need "$c"; done
 DISK="$(readlink -f -- "$1")"
 BACKUP_DIR="$(readlink -f -- "$2")"
-[[ -b "$DISK" && "$(lsblk -dn -o TYPE "$DISK")" == "disk" ]] || fail "Informe o disco inteiro."
+[[ -b "$DISK" ]] || fail "Informe um disco inteiro."
+DISK_TYPE="$(lsblk -dn -o TYPE "$DISK")"
+if [[ "$DISK_TYPE" != "disk" ]]; then
+  [[ "$IS_TEST" == "1" && "$DISK_TYPE" == "loop" ]] || fail "Informe um disco físico inteiro."
+fi
 [[ -d "$BACKUP_DIR" && -f "$BACKUP_DIR/backup-manifest.txt" ]] || fail "Pasta de backup inválida."
 (cd "$BACKUP_DIR" && sha256sum -c SHA256SUMS.txt)
 [[ "$(awk -F= '$1=="format"{print $2}' "$BACKUP_DIR/backup-manifest.txt")" == "ga36-panel1-kernel-only-backup-v1" ]] || fail "Manifesto incompatível."
@@ -28,7 +33,7 @@ MOUNTED="$(lsblk -nrpo MOUNTPOINT "$DISK" | sed '/^[[:space:]]*$/d' || true)"
 [[ -z "$MOUNTED" ]] || fail "Desmonte as partições antes: $MOUNTED"
 echo "Disco: $DISK"
 echo "Somente a área reservada de boot será restaurada."
-if [[ "${GA36_AUTOMATED_TEST:-0}" == "1" ]]; then echo "Teste automatizado."; else
+if [[ "$IS_TEST" == "1" ]]; then echo "Teste automatizado."; else
   read -r -p "Digite exatamente RESTORE-GA36-PANEL2-KERNEL: " CONFIRM
   [[ "$CONFIRM" == "RESTORE-GA36-PANEL2-KERNEL" ]] || fail "Confirmação incorreta."
 fi
