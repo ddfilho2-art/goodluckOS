@@ -143,7 +143,7 @@ jobs:
             Target: Allwinner A33 / GA36-MB Gecko / Panel 2
           Packaging source:
             Branch: release/ga36-panel2-card-installer
-            Commit: 6a20fc7cda88cc709de7074abc179cad2d10362e
+            Commit: 8f0674bf04f43f88b0ecd63fc9d0d01c49345638
           Hardware identity:
             GA36-MB A33 Gecko
             Original script.bin SHA-256: f6b72e9705f528c42ca5bef7ee39fddfd9ddc5369d365c17324ca6d9f8770898
