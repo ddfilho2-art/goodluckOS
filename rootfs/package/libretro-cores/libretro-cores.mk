@@ -4,7 +4,9 @@
 #
 ################################################################################
 
-LIBRETRO_CORES_VERSION = origin/master
+# Pin the libretro-super ruleset so upstream master movement cannot silently
+# change the fetch/build recipe during an otherwise identical Buildroot build.
+LIBRETRO_CORES_VERSION = 93f0b2ea66d1a1ea335c18d6009245958cc3e4a0
 LIBRETRO_CORES_SITE = https://github.com/libretro/libretro-super.git
 LIBRETRO_CORES_SITE_METHOD = git
 LIBRETRO_CORES_LICENSE = Various (GPL-2.0+, MIT, Non-Commercial)
@@ -73,15 +75,7 @@ define LIBRETRO_CORES_BUILD_CMDS
 
 	mkdir -p $(@D)/dist/unix
 	cp $(@D)/libretro-mgba/build/mgba_libretro.so $(@D)/dist/unix/mgba_libretro.so
-
-	@set -eu; for core in $(LIBRETRO_REQUIRED_CORES); do \
-		artifact="$(@D)/dist/unix/$$core"_libretro.so; \
-		if [ ! -s "$$artifact" ]; then \
-			echo "ERROR: required libretro core artifact missing or empty: $$artifact" >&2; \
-			echo "Build must use platform=linux-armv7-neon so libretro-super emits ARMv7 hard-float .so files." >&2; \
-			exit 1; \
-		fi; \
-	done
+	sh "$(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/libretro-cores/check-libretro-cores.sh" "$(@D)/dist/unix" "$(TARGET_CROSS)readelf" $(LIBRETRO_REQUIRED_CORES)
 endef
 
 define LIBRETRO_CORES_INSTALL_TARGET_CMDS
