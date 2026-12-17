@@ -38,7 +38,7 @@ define LIBRETRO_CORES_RUN_FETCH
 	cp $(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/libretro-cores/libretro-config-user.sh $(@D)/libretro-config-user.sh
 	test -f $(@D)/rules.d/core-rules.sh
 	grep -q '^libretro_dosbox_makefile="Makefile.libretro"$' $(@D)/rules.d/core-rules.sh || { echo "ERROR: upstream DOSBox rule changed; review the required makefile override" >&2; exit 1; }
-	sed -i 's|^libretro_dosbox_makefile="Makefile.libretro"$|libretro_dosbox_build_subdir="libretro"\\nlibretro_dosbox_build_makefile="Makefile"|' $(@D)/rules.d/core-rules.sh
+	sed -i 's|^libretro_dosbox_makefile="Makefile.libretro"$|libretro_dosbox_build_subdir="libretro"\nlibretro_dosbox_build_makefile="Makefile"|' $(@D)/rules.d/core-rules.sh
 	grep -q '^libretro_dosbox_build_makefile="Makefile"$' $(@D)/rules.d/core-rules.sh
 	cd $(@D) && ./libretro-fetch.sh $(LIBRETRO_MAJOR_CORES_LIST)
 	cd $(@D) && ./libretro-fetch.sh $(CMAKE_LIBRETRO_CORES_LIST)
