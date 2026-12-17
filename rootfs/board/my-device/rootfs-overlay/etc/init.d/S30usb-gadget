@@ -3,18 +3,26 @@
 G=/sys/kernel/config/usb_gadget/g1
 LOG=/tmp/usb-gadget.log
 
-# Next to the serial console the gadget offers MTP (default) or a USB network (NCM),
-# chosen with usb-mode.sh. The A23/A33 OTG controller has 5 IN endpoints and ACM, MTP and
-# NCM need 2 each, so MTP and the network cannot be offered together.
+# Next to the serial console the gadget offers MTP or exactly one USB Ethernet protocol.
+# The A23/A33 OTG controller has a limited IN endpoint budget: MTP and a network
+# function must never be combined. NCM is the default network protocol.
 MODE=$(cat /etc/player-flags/usb-mode 2>/dev/null)
-[ "$MODE" = network ] || MODE=mtp
+case "$MODE" in
+    network) MODE=ncm ;; # backward compatibility with older settings
+    mtp|ncm|ecm|rndis) ;;
+    *) MODE=mtp ;;
+esac
+
+is_network_mode() {
+    case "$MODE" in ncm|ecm|rndis) return 0 ;; *) return 1 ;; esac
+}
 
 # Rebuild the gadget with the serial console alone (MTP or the network did not work)
 serial_only() {
     echo "$1: serial only" >> $LOG
     [ -f /run/umtprd.pid ] && kill "$(cat /run/umtprd.pid)" 2>/dev/null && rm -f /run/umtprd.pid
     echo "" > $G/UDC 2>/dev/null
-    rm -f $G/configs/c.1/ffs.mtp $G/configs/c.1/ncm.usb0 $G/os_desc/c.1
+    rm -f $G/configs/c.1/ffs.mtp $G/configs/c.1/ncm.usb0 $G/configs/c.1/ecm.usb0 $G/configs/c.1/rndis.usb0 $G/os_desc/c.1
     ls /sys/class/udc > $G/UDC
 }
 
@@ -45,11 +53,13 @@ unbind() {
 # The serial function stays: removing it waits until ttyGS0 is closed, and getty keeps it open.
 remove_mode_functions() {
     stop_daemons
-    rm -f $G/configs/c.1/ffs.mtp $G/configs/c.1/ncm.usb0 $G/os_desc/c.1
+    rm -f $G/configs/c.1/ffs.mtp $G/configs/c.1/ncm.usb0 $G/configs/c.1/ecm.usb0 $G/configs/c.1/rndis.usb0 $G/os_desc/c.1
     echo 0 > $G/os_desc/use
     umount /dev/ffs-mtp 2>/dev/null
     rmdir $G/functions/ffs.mtp 2>/dev/null
     rmdir $G/functions/ncm.usb0 2>/dev/null
+    rmdir $G/functions/ecm.usb0 2>/dev/null
+    rmdir $G/functions/rndis.usb0 2>/dev/null
 }
 
 case "$1" in
@@ -81,8 +91,8 @@ case "$1" in
 
     # Create the configuration
     mkdir -p configs/c.1/strings/0x409
-    if [ "$MODE" = network ]; then
-        echo "Serial + Network" > configs/c.1/strings/0x409/configuration
+    if is_network_mode; then
+        echo "Serial + USB Ethernet ($MODE)" > configs/c.1/strings/0x409/configuration
     else
         echo "Serial + MTP" > configs/c.1/strings/0x409/configuration
     fi
@@ -92,20 +102,33 @@ case "$1" in
     mkdir -p functions/acm.usb0
     ln -s functions/acm.usb0 configs/c.1/
 
-    if [ "$MODE" = network ]; then
-        # Network: the PC gets a USB Ethernet interface (CDC NCM)
-        mkdir -p functions/ncm.usb0
-        # Fixed addresses from the card's id, so the PC keeps the adapter, and its sharing, between boots
+    if is_network_mode; then
+        # One USB Ethernet gadget function per mode; all expose usb0 to Linux.
+        mkdir -p "functions/$MODE.usb0"
         id=$(cut -c17-26 /sys/block/mmcblk0/device/cid 2>/dev/null | sed 's/../&:/g;s/:$//')
-        echo "02:${id:-00:00:00:00:01}" > functions/ncm.usb0/dev_addr
-        echo "06:${id:-00:00:00:00:01}" > functions/ncm.usb0/host_addr
-        ln -s functions/ncm.usb0 configs/c.1/
-        # Windows binds its in-box NCM driver (UsbNcm) only to the WINNCM compatible ID
-        echo 1 > os_desc/use
-        echo 0xcd > os_desc/b_vendor_code
-        echo MSFT100 > os_desc/qw_sign
-        echo WINNCM > functions/ncm.usb0/os_desc/interface.ncm/compatible_id
-        ln -s configs/c.1 os_desc/
+        echo "02:${id:-00:00:00:00:01}" > "functions/$MODE.usb0/dev_addr"
+        echo "06:${id:-00:00:00:00:01}" > "functions/$MODE.usb0/host_addr"
+        ln -s "functions/$MODE.usb0" "configs/c.1/"
+
+        if [ "$MODE" = ncm ]; then
+            # Windows 10+ can bind its inbox NCM driver using the WINNCM compatible ID.
+            echo 1 > os_desc/use
+            echo 0xcd > os_desc/b_vendor_code
+            echo MSFT100 > os_desc/qw_sign
+            echo WINNCM > functions/ncm.usb0/os_desc/interface.ncm/compatible_id
+            ln -s configs/c.1 os_desc/
+        elif [ "$MODE" = rndis ]; then
+            # RNDIS is provided for Windows hosts that do not bind the NCM interface.
+            echo 1 > os_desc/use
+            echo 0xcd > os_desc/b_vendor_code
+            echo MSFT100 > os_desc/qw_sign
+            echo RNDIS > functions/rndis.usb0/os_desc/interface.rndis/compatible_id
+            echo 5162001 > functions/rndis.usb0/os_desc/interface.rndis/sub_compatible_id
+            ln -s configs/c.1 os_desc/
+        else
+            # ECM is the standards-based Ethernet option for Linux hosts.
+            echo 0 > os_desc/use
+        fi
     # MTP: HOME shows up on the PC as a folder. umtprd answers on FunctionFS.
     elif mkdir -p functions/ffs.mtp 2>/dev/null; then
         ln -s functions/ffs.mtp configs/c.1/
@@ -125,7 +148,7 @@ case "$1" in
     UDC_NAME=$(ls /sys/class/udc)
     if ! echo "$UDC_NAME" > UDC 2>>$LOG; then
         serial_only "bind failed"
-    elif [ -L configs/c.1/ncm.usb0 ]; then
+    elif is_network_mode; then
         # The console is 192.168.36.1; udhcpd (/etc/udhcpd.conf) gives the PC 192.168.36.2
         # and dropbear (S50dropbear) answers SSH
         ip addr add 192.168.36.1/24 dev usb0
