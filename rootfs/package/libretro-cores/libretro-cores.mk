@@ -137,7 +137,8 @@ endef
 define LIBRETRO_CORES_INSTALL_TARGET_CMDS
 	$(INSTALL) -d $(TARGET_DIR)/usr/lib/libretro
 	for core in $(LIBRETRO_REQUIRED_CORES); do \
-		$(INSTALL) -m 0755 $(@D)/dist/unix/$core"_libretro.so $(TARGET_DIR)/usr/lib/libretro/; \
+		core_file="$(@D)/dist/unix/$core"_libretro.so; \
+		$(INSTALL) -m 0755 "$core_file" $(TARGET_DIR)/usr/lib/libretro/; \
 	done
 	for core in $(LIBRETRO_OPTIONAL_CORES_LIST); do \
 		artifact="$(@D)/dist/unix/$$core"_libretro.so; \
