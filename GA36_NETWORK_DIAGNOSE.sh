@@ -3,7 +3,7 @@
 # Writes a report only; does not change USB modes, network settings, modules or firmware.
 # Usage: sh GA36_NETWORK_DIAGNOSE.sh [output-file]
 OUT="${1:-/home/player/GA36_NETWORK_DIAGNOSE.txt}"
-umask 077
+umask 022
 
 if ! ( : > "$OUT" ) 2>/dev/null; then
     OUT="/tmp/GA36_NETWORK_DIAGNOSE.txt"
@@ -30,7 +30,7 @@ run() {
     run uname -a
     run cat /etc/os-release
     echo "CPU info (hardware serial fields omitted):"
-    sed '/^Serial[[:space:]]*:/Id' /proc/cpuinfo 2>/dev/null || true
+    sed '/^[Ss]erial[[:space:]]*:/d' /proc/cpuinfo 2>/dev/null || true
     if [ -r /proc/device-tree/model ]; then
         echo "Device-tree model:"
         tr '\000' '\n' < /proc/device-tree/model
@@ -150,5 +150,5 @@ run() {
     echo "Report completed. No network names, passwords or Wi-Fi scan results were collected."
 } >> "$OUT" 2>&1
 
-chmod 600 "$OUT" 2>/dev/null || true
+chmod 644 "$OUT" 2>/dev/null || true
 echo "Diagnostic report created: $OUT"
