@@ -135,3 +135,13 @@ Resultado: planejamento e branch isolada criados; nenhum core novo compilado/ins
 **Resultado:** primeira etapa de ampliação publicada e em compilação. Não há confirmação de quais opcionais compilaram até a leitura dos logs e dos manifestos. Core Manager e novos lançadores ainda não foram implementados.
 
 **Próximo passo:** acompanhar Actions #59; corrigir falhas; auditar manifestos e ELF; depois implementar Core Manager e wrapper de lançamento.
+
+
+### Atualização de CI e governança — 2026-12-17
+
+- A receita de cores foi atualizada e corrigida em commits sucessivos; HEAD funcional da branch inclui a lista de 23 candidatos opcionais, manifesto de revisões e instalação explícita dos oito cores obrigatórios.
+- Workflow inclui branch `feature/libretro-core-catalog`, verificação de manifestos e validação ELF32/ARM.
+- As execuções #57, #58, #59 e #60 foram canceladas por pushes sequenciais e pela política `cancel-in-progress`; não são resultados de falha de compilação. A execução vigente é #61, commit `b0361d3f29a6e6a9529ca05c8e525b04b6391a0a`, status `in_progress` na última consulta.
+- A alteração removeu `docs/**` do filtro de caminhos do workflow para que atualizar o diário não dispare outra compilação nem cancele builds.
+- A branch gráfica `feature/gpu-profile-overlay` e sua Actions #56 permanecem separadas.
+- Upload para a Biblioteca ChatGPT foi tentado, mas o serviço recusou por limite temporário de uploads (orientação de tentar novamente em 7 horas). O documento mestre ainda precisa ser enviado para `/GA36_RETROARCH_CORE_CATALOG.md`; até lá, este espelho GitHub e a cópia local são as cópias persistentes disponíveis.
