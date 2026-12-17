@@ -11,6 +11,8 @@ TMP="$PREFIX/versions/.staging-$VERSION-$$"
 fail() { echo "ERROR: $*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || fail "run as root, e.g. doas sh install-mesa-overlay.sh"
 [ -d "$SCRIPT_DIR/payload/usr/lib" ] || fail "payload/usr/lib not found; extract the complete package first"
+[ -s "$SCRIPT_DIR/MANIFEST.txt" ] || fail "MANIFEST.txt missing; package is incomplete"
+[ -s "$SCRIPT_DIR/SHA256SUMS" ] || fail "SHA256SUMS missing; refusing an unverifiable package"
 [ -s "$SCRIPT_DIR/payload/usr/lib/libgallium-26.2.8.so" ] || fail "Mesa Gallium library missing"
 [ -s "$SCRIPT_DIR/payload/usr/lib/dri/lima_dri.so" ] || fail "Lima DRI module missing from package"
 [ -s "$SCRIPT_DIR/payload/usr/lib/dri/swrast_dri.so" ] || fail "Softpipe DRI module missing from package"
@@ -21,13 +23,8 @@ case "$(uname -m)" in
 esac
 [ -e /lib/ld-linux-armhf.so.3 ] || [ -e /lib/ld-linux.so.3 ] || fail "32-bit ARM hard-float loader not found"
 
-if [ -f "$SCRIPT_DIR/SHA256SUMS" ]; then
-    if command -v sha256sum >/dev/null 2>&1; then
-        (cd "$SCRIPT_DIR" && sha256sum -c SHA256SUMS) || fail "payload checksum validation failed"
-    else
-        fail "sha256sum is required to validate the package"
-    fi
-fi
+command -v sha256sum >/dev/null 2>&1 || fail "sha256sum is required to validate the package"
+(cd "$SCRIPT_DIR" && sha256sum -c SHA256SUMS) || fail "payload checksum validation failed"
 
 [ ! -e "$DEST" ] || fail "$DEST already exists; uninstall that version before reinstalling"
 mkdir -p "$PREFIX/versions"
