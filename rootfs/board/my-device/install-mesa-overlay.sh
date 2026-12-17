@@ -14,6 +14,7 @@ fail() { echo "ERROR: $*" >&2; exit 1; }
 [ -s "$SCRIPT_DIR/payload/usr/lib/libgallium-26.2.8.so" ] || fail "Mesa Gallium library missing"
 [ -s "$SCRIPT_DIR/payload/usr/lib/dri/lima_dri.so" ] || fail "Lima DRI module missing from package"
 [ -s "$SCRIPT_DIR/payload/usr/lib/dri/swrast_dri.so" ] || fail "Softpipe DRI module missing from package"
+[ -s "$SCRIPT_DIR/payload/usr/lib/gbm/dri_gbm.so" ] || fail "GBM DRI backend missing from package"
 case "$(uname -m)" in
     armv7l|armv7|armv8l) ;;
     *) fail "this package is ARMv7 hard-float; detected $(uname -m)" ;;
@@ -41,6 +42,7 @@ if command -v ldd >/dev/null 2>&1; then
         "$TMP/usr/lib/libEGL.so.1.0.0" \
         "$TMP/usr/lib/libGLESv2.so.2.0.0" \
         "$TMP/usr/lib/libgbm.so.1.0.0" \
+        "$TMP/usr/lib/gbm/dri_gbm.so" \
         "$TMP/usr/lib/dri/lima_dri.so" \
         "$TMP/usr/lib/dri/swrast_dri.so"; do
         if ! LDD_OUTPUT=$(LD_LIBRARY_PATH="$TMP/usr/lib" ldd "$library" 2>&1); then
