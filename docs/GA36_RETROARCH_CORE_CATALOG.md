@@ -1,0 +1,119 @@
+# GA36 RetroArch Core Catalog — plano e diário de bordo
+
+Projeto: GA36 Core Catalog & Manager
+Hardware: GA36-MB / Allwinner A33 / ARMv7 32-bit / Cortex-A7 / Mali-400 (Lima)
+Frontend: RetroArch 1.22.2 (reconfirmar na receita do release)
+Branch dedicada: feature/libretro-core-catalog
+Branch de origem: feature/gpu-profile-overlay
+HEAD de origem: 4517c7adfe7d59a9f11c956564b689c6fcf70c54
+Diário mestre previsto na Biblioteca: /GA36_RETROARCH_CORE_CATALOG.md
+Data: 2026-12-17
+Estado: escopo aprovado; inventário inicial concluído; implementação em preparação.
+
+## Regra do diário
+Toda pesquisa, decisão, modificação, commit, build, erro, correção, teste, hash e artefato deve ser registrado neste diário e no documento mestre da Biblioteca. Não afirmar sucesso sem evidência. Consultar Actions antes de cada alteração. Não cancelar builds em andamento. Solicitar ação manual ao usuário apenas para testes físicos indispensáveis.
+
+## Objetivo aprovado
+Ampliar a biblioteca para consoles, portáteis, arcades, computadores domésticos e computadores pessoais, incluindo cores que ainda não estão instalados. Permitir múltiplos cores por plataforma, com seleção persistente do padrão pelo usuário e opção de escolher uma alternativa. Manter cores experimentais identificados e não escolhidos como padrão sem teste.
+
+## Hardware e restrições
+- ARMv7 32-bit, Cortex-A7, 4 núcleos até 1,2 GHz.
+- RAM observada aproximadamente 494 MiB; não presumir 1 GB.
+- Mali-400 / Lima; caminho conhecido OpenGL ES 2.
+- Validar ELF32, ARM hard-float, NEON, dependências e carregamento real no RetroArch.
+- Não presumir Vulkan, GLES3 ou ARM64.
+- Não alterar kernel, Device Tree, painel ou drivers neste projeto.
+- Não tocar no microSD original de 64 GB. Testes físicos posteriores no cartão experimental de 256 GB.
+
+## Estado do repositório recuperado
+### Branch ativa de desenvolvimento gráfico
+- Branch feature/gpu-profile-overlay, HEAD 4517c7adfe7d59a9f11c956564b689c6fcf70c54.
+- GitHub Actions #56 estava in_progress, compilando rootfs e overlay Mesa. Não interromper.
+- Receita rootfs/package/libretro-cores/libretro-cores.mk usa origin/master e lista oito cores: FCEUmm, Snes9x 2005, Genesis Plus GX, QuickNES, DOSBox, PCSX-ReARMed, Gambatte e mGBA.
+- libretro-config-user.sh força ARCH=armv7l e platform=linux-armv7-neon.
+- Menu Puppy tem lançadores fixos; PSP aponta para ppsspp_libretro.so; Nintendo DS aponta para dseperate e usa diretórios inconsistentes.
+- System Settings usa SDL2/ImGui, resolução 640x480 e navegação por gamepad; é ponto de integração para Core Manager.
+### Branch histórica de integração
+- integration/ga36-suite, Actions #37 sucesso, commit 11eb3be73df2959bb629f2aa06799bb1cf7838e4.
+- A receita histórica fixou libretro-super em 9665c82bc4e23a770ffaea3f17efca5d5153530c.
+- Nela, 9 cores eram compilados pela lista principal e melonDS, mGBA e Flycast em etapas específicas; PPSSPP é pacote separado. O histórico reportou 13 cores, mas a composição final deve ser reconciliada pelo manifesto do artefato.
+- Não confundir o estado dessa branch com a branch gráfica atual.
+
+## Catálogo de candidatos
+A árvore upstream libretro/libretro-super/rules.d/core-rules.sh, SHA db9d0021199686dcc494c964ff381009f4079e49, continha 262 regras include_core_*. Isso é um catálogo de possibilidades, não prova de compatibilidade com ARMv7.
+
+### Consoles e portáteis
+- NES: fceumm, nestopia, quicknes, mesen, bnes, fixnes.
+- SNES: snes9x2002, snes9x2005, snes9x2005_plus, snes9x2010, snes9x, bsnes e variantes Accuracy/Balanced/Performance/Mercury, chimerasnes.
+- GB/GBC: gambatte, sameboy, gearboy, tgbdual, doublecherrygb, fixgb, irogb.
+- GBA: mgba, gpsp, vba_next, vbam, tempgba, mednafen_gba.
+- DS: melonds, melondsds, desmume, desmume2015, noods. SkyEmu não apareceu nas regras Libretro consultadas; investigar separadamente como standalone.
+- N64: mupen64plus_next, parallel_n64, parallext.
+- PS1: pcsx_rearmed, pcsx1, swanstation, mednafen_psx, mednafen_psx_hw, rustation, riverhorse.
+- Dreamcast: flycast, redream.
+- Saturn: yabause, yabasanshiro, kronos, mednafen_saturn, ymir (verificar arquitetura).
+- Sega 8/16-bit/CD/32X: genesis_plus_gx, genesis_plus_gx_wide, picodrive, blastem, jgenesis, clownmdemu, smsplus, gearsyst(em).
+- PC Engine: mednafen_pce, mednafen_pce_fast, mednafen_supergrafx, geargrafx.
+- Atari: stella, stella2014, stella2023, prosystem, atari800, a5200, handy, gearlynx, holani, virtualjaguar, vecx, tia.
+- Outros: opera (3DO), samecdi/cdi2015 (CD-i), mednafen_pcfx (PC-FX), daphne (laserdisc), neocd, geolith, gearcoleco, pokemini, potator, mednafen_wswan, mednafen_ngp, race, mednafen_vb, o2em, freeintv.
+
+### Arcade
+- FinalBurn Neo: fbneo.
+- FBA legado: fbalpha, fbalpha2012, fbalpha2012_cps1, fbalpha2012_cps2, fbalpha2012_cps3, fbalpha2012_neogeo.
+- MAME: mame2000, mame2003, mame2003_plus, mame2003_midway, mame2009, mame2010, mame2015, mame2016, mame, hbmame.
+- Neo Geo CD: neocd; Geolith: geolith. Não instalar todos os MAME de uma vez: ROM sets, tamanho, dependências e custo de compilação diferem.
+
+### Computadores
+- Commodore: VICE x64, x64sc, x64dtv, x128, xvic, xplus4, xpet, xcbm2, xcbm5x0, xscpu64.
+- Amiga: puae, puae2021, fsuae, uae4arm, amiberry.
+- Amstrad CPC: cap32, crocods.
+- MSX: bluemsx, fmsx.
+- ZX Spectrum: fuse, 81.
+- Sharp X1: x1; X68000: px68k; PC-8801: quasi88; PC-98: nekop2, np2kai; Apple II: applewin; Oberon RISC: oberon.
+- DOS/PC: dosbox, dosbox_pure, dosbox_core, dosbox_svn, virtualxt, my386, pcem.
+- Engines/ports: scummvm, easyrpg, ecwolf, prboom, tyrquake, vitaquake2, vitaquake3, nxengine, cannonball, reminiscence, tic80, wasm4, uxn, puzzlescript, retro8, mrboom.
+
+## Estratégia de pacotes
+- Grupo A — base/alternativas leves: FCEUmm, Nestopia, QuickNES, Snes9x 2005/2005 Plus/2010, Genesis Plus GX, PicoDrive, BlastEm, Gambatte, SameBoy, Gearboy, Gearsystem, mGBA, gpSP, PCSX-ReARMed, FBNeo, MAME 2003-Plus, NeoCD, Mednafen PCE Fast, ProSystem, Stella 2023, Handy, Gearcoleco, Fuse, blueMSX, fMSX, VICE x64, Caprice32, DOSBox Pure.
+- Grupo B — experimental/maior exigência: Mupen64Plus-Next, ParaLLEl N64, melonDS, melonDS DS, DeSmuME 2015, NooDS, Flycast, Yabause, YabaSanshiro, Kronos, Virtual Jaguar, Mednafen PC-FX, Opera, Daphne, PUAE, Neko Project II Kai, PX68k, Atari800, AppleWin, ScummVM, ECWolf, PrBoom, Cannonball, TIC-80.
+- Grupo C — research-only até prova: bsnes variants, SwanStation, Mednafen PSX/HW, Redream, Ymir, Dolphin/Ishiiruka, Citra/Panda3DS, PCSX2, Cemu, PCem e MAME Current. Excluir do padrão se exigir ARM64/x86-64, Vulkan ou GLES3.
+- Cada grupo deve ser compilado e validado separadamente. Falha de core opcional deve ser registrada e não pode gerar menu apontando para arquivo ausente.
+
+## Seleção de múltiplos cores
+- Core Manager visual no System Settings (SDL2/ImGui) ou utilitário independente integrado ao menu.
+- Mostrar apenas cores instalados e validados.
+- Selecionar core padrão por sistema, gravando associação na HOME (ex.: /home/player/.config/ga36/core-associations.conf).
+- Permitir alternativa no Core Manager e, quando possível, no lançamento do jogo.
+- Rótulos Stable / Alternative / Experimental; fallback seguro se o core salvo estiver ausente.
+- Wrapper recebe ID da plataforma e ROM, valida o core e executa retroarch -L <core> <rom>.
+- RetroArch continua oferecendo carregamento manual.
+
+## Qualidade e aceite
+- Fixar SHA do libretro-super e commits dos projetos compilados fora dele.
+- Auditar arquitetura, licença, build rule, dependências e APIs gráficas antes de compilar.
+- Validar ELF32 ARM hard-float/NEON, dependências e carregamento pelo RetroArch.
+- Gerar manifesto com nome, plataforma, commit, licença, perfil, estado e SHA-256.
+- Testar lançadores e caminhos de ROM; corrigir as entradas quebradas de DOS/DS.
+- Cores experimentais não são padrão sem teste físico.
+- Pacote de instalação deve ser reversível. Não tocar no cartão funcional.
+
+## Diário de execução — 2026-12-17
+1. Recuperado histórico da Biblioteca: build #37 em integration/ga36-suite, commit 11eb3be..., libretro-super fixado em 9665c82...
+2. Auditada feature/gpu-profile-overlay: HEAD 4517c7a...; Actions #56 estava em andamento na compilação do rootfs/overlay Mesa. Não foi cancelada.
+3. Receita atual da branch ativa usa origin/master e oito cores; a branch histórica tem conjunto maior. Divergência registrada.
+4. Confirmado libretro-config-user.sh com alvo linux-armv7-neon, ARCH=armv7l.
+5. Menu Puppy ainda usa caminhos fixos; PSP e Nintendo DS precisam reconciliação. System Settings SDL2/ImGui oferece ponto de integração visual.
+6. Catálogo upstream consultado: 262 regras em core-rules.sh, SHA db9d0021199686dcc494c964ff381009f4079e49. Não equivale a 262 cores compatíveis.
+7. Criada branch isolada feature/libretro-core-catalog a partir do HEAD 4517c7a..., sem alterar a branch gráfica e sem cancelar Actions #56.
+8. Tentativa de upload do diário à Biblioteca foi recusada por limite de uploads; a plataforma informou tentar novamente em 7 horas. A cópia local foi gerada e será enviada para /GA36_RETROARCH_CORE_CATALOG.md assim que o limite permitir.
+
+Resultado: planejamento e branch isolada criados; nenhum core novo compilado/instalado nesta etapa; nenhuma alteração no cartão físico.
+
+## Próximas atividades
+1. Conferir resultado e artefatos da Actions #56.
+2. Auditar regras de build, arquitetura, licenças e dependências do Grupo A no snapshot fixado.
+3. Reconciliar PPSSPP e os 12 cores da branch histórica pelo manifesto do artefato.
+4. Fixar libretro-super em commit conhecido na nova branch.
+5. Implementar compilação em grupos, manifesto e validação por core.
+6. Implementar Core Manager, associação persistente e wrapper de lançamento.
+7. Compilar em Actions, analisar logs e artefatos; só então solicitar teste físico.
