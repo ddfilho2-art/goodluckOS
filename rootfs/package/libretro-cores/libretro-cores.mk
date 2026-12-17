@@ -49,6 +49,8 @@ define LIBRETRO_CORES_BUILD_CMDS
 	cd $(@D) && \
 		CC="$(TARGET_CC)" \
 		CXX="$(TARGET_CXX)" \
+		CXX11="$(TARGET_CXX)" \
+		CXX17="$(TARGET_CXX)" \
 		AR="$(TARGET_AR)" \
 		CFLAGS="$(TARGET_CFLAGS)" \
 		CXXFLAGS="$(TARGET_CXXFLAGS)" \
