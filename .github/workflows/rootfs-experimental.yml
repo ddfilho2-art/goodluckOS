@@ -59,9 +59,16 @@ jobs:
           test -s "$archive.sha256"
           sha256sum -c "$archive.sha256"
           tar -tzf "$archive" > overlay-files.txt
+          grep -qx './payload/usr/lib/libEGL.so.1.0.0' overlay-files.txt
+          grep -qx './payload/usr/lib/libGLESv2.so.2.0.0' overlay-files.txt
+          grep -qx './payload/usr/lib/libgbm.so.1.0.0' overlay-files.txt
           grep -qx './payload/usr/lib/libgallium-26.2.8.so' overlay-files.txt
+          grep -qx './payload/usr/lib/gbm/dri_gbm.so' overlay-files.txt
           grep -qx './payload/usr/lib/dri/lima_dri.so' overlay-files.txt
           grep -qx './payload/usr/lib/dri/swrast_dri.so' overlay-files.txt
+          grep -qx './payload/usr/bin/egl-gles-probe' overlay-files.txt
+          grep -qx './MANIFEST.txt' overlay-files.txt
+          grep -qx './SHA256SUMS' overlay-files.txt
           grep -qx './install-mesa-overlay.sh' overlay-files.txt
           grep -qx './uninstall-mesa-overlay.sh' overlay-files.txt
 
