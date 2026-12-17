@@ -38,7 +38,13 @@ define LIBRETRO_CORES_RUN_FETCH
 	cp $(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/libretro-cores/libretro-config-user.sh $(@D)/libretro-config-user.sh
 	test -f $(@D)/rules.d/core-rules.sh
 	grep -q '^libretro_dosbox_makefile="Makefile.libretro"$$' $(@D)/rules.d/core-rules.sh || { echo "ERROR: upstream DOSBox rule changed; review the required makefile override" >&2; exit 1; }
-	sed -i 's|^libretro_dosbox_makefile="Makefile.libretro"$|libretro_dosbox_build_subdir="libretro"\nlibretro_dosbox_build_makefile="Makefile"\nlibretro_dosbox_build_platform="unix"|' $(@D)/rules.d/core-rules.sh
+	awk -v original='libretro_dosbox_makefile="Makefile.libretro"' \
+		-v subdir='libretro_dosbox_build_subdir="libretro"' \
+		-v makefile='libretro_dosbox_build_makefile="Makefile"' \
+		-v platform='libretro_dosbox_build_platform="unix"' \
+		'$$0 == original { print subdir; print makefile; print platform; found=1; next } { print } END { if (!found) exit 1 }' \
+		$(@D)/rules.d/core-rules.sh > $(@D)/rules.d/core-rules.sh.tmp
+	mv $(@D)/rules.d/core-rules.sh.tmp $(@D)/rules.d/core-rules.sh
 	grep -q '^libretro_dosbox_build_makefile="Makefile"$' $(@D)/rules.d/core-rules.sh
 	grep -q '^libretro_dosbox_build_platform="unix"$' $(@D)/rules.d/core-rules.sh
 	cd $(@D) && ./libretro-fetch.sh $(LIBRETRO_MAJOR_CORES_LIST)
