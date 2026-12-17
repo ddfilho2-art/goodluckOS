@@ -72,6 +72,7 @@ cat > "$BUNDLE/MANIFEST.txt" <<MANIFEST
 GoodLuckOS isolated Mesa graphics overlay
 Mesa: $VERSION
 Gallium drivers: Lima + Softpipe
+DRI modules: payload/usr/lib/dri (including lima_dri.so and swrast_dri.so)
 Target: ARMv7 / Cortex-A7 / NEON / hard-float
 LLVM: disabled
 APIs built: EGL, OpenGL ES 1.x and 2.x (runtime capability is driver-specific)
