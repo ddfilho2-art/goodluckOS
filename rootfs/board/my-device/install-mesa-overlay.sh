@@ -12,6 +12,8 @@ fail() { echo "ERROR: $*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || fail "run as root, e.g. doas sh install-mesa-overlay.sh"
 [ -d "$SCRIPT_DIR/payload/usr/lib" ] || fail "payload/usr/lib not found; extract the complete package first"
 [ -s "$SCRIPT_DIR/payload/usr/lib/libgallium-26.2.8.so" ] || fail "Mesa Gallium library missing"
+[ -s "$SCRIPT_DIR/payload/usr/lib/dri/lima_dri.so" ] || fail "Lima DRI module missing from package"
+[ -s "$SCRIPT_DIR/payload/usr/lib/dri/swrast_dri.so" ] || fail "Softpipe DRI module missing from package"
 case "$(uname -m)" in
     armv7l|armv7|armv8l) ;;
     *) fail "this package is ARMv7 hard-float; detected $(uname -m)" ;;
@@ -38,7 +40,9 @@ if command -v ldd >/dev/null 2>&1; then
         "$TMP/usr/lib/libgallium-26.2.8.so" \
         "$TMP/usr/lib/libEGL.so.1.0.0" \
         "$TMP/usr/lib/libGLESv2.so.2.0.0" \
-        "$TMP/usr/lib/libgbm.so.1.0.0"; do
+        "$TMP/usr/lib/libgbm.so.1.0.0" \
+        "$TMP/usr/lib/dri/lima_dri.so" \
+        "$TMP/usr/lib/dri/swrast_dri.so"; do
         if ! LDD_OUTPUT=$(LD_LIBRARY_PATH="$TMP/usr/lib" ldd "$library" 2>&1); then
             rm -rf "$TMP"
             fail "dependency preflight failed for $library: $LDD_OUTPUT"
