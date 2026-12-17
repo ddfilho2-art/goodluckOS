@@ -77,8 +77,9 @@ define LIBRETRO_CORES_BUILD_CMDS
 
 	@set -eu; for core in $(LIBRETRO_REQUIRED_CORES); do \
 		artifact="$(@D)/dist/unix/$${core}_libretro.so"; \
-		if [ ! -s "$$artifact" ]; then \
-			echo "ERROR: required libretro core artifact missing or empty: $$artifact" >&2; \
+		if [ ! -s "$artifact" ]; then \
+			echo "ERROR: required libretro core artifact missing or empty: $artifact" >&2; \
+			echo "Build must use platform=linux-armv7-neon so libretro-super emits ARMv7 hard-float .so files." >&2; \
 			exit 1; \
 		fi; \
 	done
