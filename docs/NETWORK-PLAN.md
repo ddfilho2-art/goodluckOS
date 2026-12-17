@@ -1,6 +1,6 @@
 # GA36 Network and USB Connectivity Plan
 
-Status: investigation started  
+Status: implementation in progress — USB protocol and Wi-Fi driver matrix expanded  
 Target hardware: GA36-MB V1.2, Allwinner A33 Gecko, Panel 1  
 Development base: `release/ga36-panel1-recovery`  
 Working branch: `feature/ga36-usb-wifi-panel1`
@@ -36,7 +36,8 @@ The separate Panel 1 kernel build branch was inspected:
 - The A33 device tree includes the common GA36-MB DTSI, where `&usb_otg` is `dr_mode = "otg"`, the USB PHY uses the PH8 ID-detect GPIO and the USB power-supply node, and EHCI/OHCI are enabled.
 - The A23 DTSI contains additional AXP223/VBUS details. Those A23-specific changes must not be copied into the user's A33 Gecko device tree without evidence.
 - Important source-tree mismatch: the release branch's checked-in `kernel/Dockerfile` still says Linux v7.2.9, while the approved recovery package downloads the separately built v7.3.8 artifact from run `49883971740`. The new feature branch must use the v7.3.8 kernel build source/workflow when creating any replacement kernel; it must not silently rebuild the older v7.2.9 Dockerfile.
-- The kernel Dockerfile does not explicitly enable a set of Wi-Fi chipset drivers. The final generated kernel `.config` still needs inspection before deciding which drivers are missing.
+- The feature build explicitly enables MT7601U, MT76x2U, RT2800USB and ATH9K_HTC. The final generated `.config` must prove each symbol survived `olddefconfig`.
+- RTL8188EU is not enabled by blindly setting the legacy `CONFIG_R8188EU` symbol: that staging driver was removed from modern kernels. The modern `rtl8xxxu` driver covers several 8188 variants, but availability in the pinned v7.3.8 source must be verified; if absent, evaluate a maintained backport rather than silently claiming support.
 
 This is evidence that the current Panel 1 kernel build intends to support dual-role USB and NCM gadget mode. It is not proof that the GA36-MB A33 Gecko board's OTG port enumerates correctly in host or device mode.
 
@@ -44,14 +45,14 @@ This is evidence that the current Panel 1 kernel build intends to support dual-r
 
 A separate GA36-MB A33 Rhododendron report describes the OTG port not being enumerated by Windows. Another GA36-MB V1.2 report describes broader OTG host/device failures on an A23 variant. These reports do not prove that this user's A33 Gecko board has the same fault, but they show that enabling software packages alone is insufficient.
 
-The user's own earlier tests also reported that USB Network/MTP did not work. Therefore, no change that forces a USB role, VBUS GPIO, PHY, or Device Tree setting may be made before collecting a read-only diagnostic report and verifying the exact Panel 1 hardware configuration.
+The user now confirms that the OTG port works on the physical console. This materially reduces hardware uncertainty. We still need to test each role and gadget protocol on the actual A33 Gecko Panel 1 before changing PHY/VBUS/Device Tree settings; no forced role or GPIO changes are planned.
 
 ## Intended operating modes
 
 The OTG port is a single dual-role port, so the initial design uses mutually exclusive modes:
 
 - **Files (MTP):** USB device/gadget mode, FunctionFS MTP.
-- **Internet by USB cable:** USB device/gadget mode, CDC NCM; the computer shares its internet connection.
+- **Internet by USB cable:** USB device/gadget mode with selectable CDC NCM, CDC ECM or RNDIS. NCM is the initial default; RNDIS is available for Windows compatibility; ECM is available for Linux hosts. Only one network function is bound at a time. The PC-to-console internet-sharing path uses a DHCP client on `usb0`.
 - **Wi-Fi USB adapter:** USB host mode; the OTG port powers/enumerates a supported Wi-Fi adapter.
 
 Do not promise simultaneous Wi-Fi-host and USB-gadget operation on the same physical OTG port. Do not remove serial console support without a tested fallback.
@@ -96,7 +97,7 @@ Diagnostic helper: `GA36_NETWORK_DIAGNOSE.sh`.
 
 ### Phase 4 — Network Manager UI
 
-Expose three modes: Files (MTP), USB Internet (NCM), and Wi-Fi USB (host). Show interface state, IP address, gateway and connection result. Provide connect/disconnect and a simple connectivity test. Avoid rescanning or blocking the launcher loop.
+Expose five choices: Files (MTP), USB Internet (NCM), USB Internet (ECM), USB Internet (RNDIS), and Wi-Fi USB (host). Keep NCM as the default and do not combine MTP with a network function. Add `lsusb`/USB-ID inventory so the user can identify the actual chipset. Show interface state, IP address, gateway and connection result. Provide connect/disconnect and a simple connectivity test. Avoid rescanning or blocking the launcher loop.
 
 ### Phase 5 — Validation and release
 
@@ -115,7 +116,9 @@ Expose three modes: Files (MTP), USB Internet (NCM), and Wi-Fi USB (host). Show 
 - [x] Add read-only network diagnostic helper.
 - [ ] Run diagnostic on the physical GA36-MB A33 Gecko.
 - [ ] Confirm Windows NCM enumeration and internet sharing.
+- [ ] Test RNDIS on Windows 10 and ECM on Linux; keep each as a selectable, mutually exclusive gadget mode.
 - [ ] Confirm USB host role and VBUS.
 - [ ] Select and validate Wi-Fi adapter chipset(s).
+- [ ] Validate MT76x2U firmware availability and RTL8188EU/rtl8xxxu support for the pinned kernel.
 - [ ] Add Wi-Fi packages, drivers and firmware.
 - [ ] Implement/test integrated Network Manager UI.
