@@ -136,10 +136,14 @@ endef
 
 define LIBRETRO_CORES_INSTALL_TARGET_CMDS
 	$(INSTALL) -d $(TARGET_DIR)/usr/lib/libretro
-	for core in $(LIBRETRO_REQUIRED_CORES); do \
-		core_file="$(@D)/dist/unix/$core"_libretro.so; \
-		$(INSTALL) -m 0755 "$core_file" $(TARGET_DIR)/usr/lib/libretro/; \
-	done
+	$(INSTALL) -m 0755 $(@D)/dist/unix/fceumm_libretro.so $(TARGET_DIR)/usr/lib/libretro/
+	$(INSTALL) -m 0755 $(@D)/dist/unix/snes9x2005_libretro.so $(TARGET_DIR)/usr/lib/libretro/
+	$(INSTALL) -m 0755 $(@D)/dist/unix/genesis_plus_gx_libretro.so $(TARGET_DIR)/usr/lib/libretro/
+	$(INSTALL) -m 0755 $(@D)/dist/unix/quicknes_libretro.so $(TARGET_DIR)/usr/lib/libretro/
+	$(INSTALL) -m 0755 $(@D)/dist/unix/dosbox_libretro.so $(TARGET_DIR)/usr/lib/libretro/
+	$(INSTALL) -m 0755 $(@D)/dist/unix/pcsx_rearmed_libretro.so $(TARGET_DIR)/usr/lib/libretro/
+	$(INSTALL) -m 0755 $(@D)/dist/unix/gambatte_libretro.so $(TARGET_DIR)/usr/lib/libretro/
+	$(INSTALL) -m 0755 $(@D)/dist/unix/mgba_libretro.so $(TARGET_DIR)/usr/lib/libretro/
 	for core in $(LIBRETRO_OPTIONAL_CORES_LIST); do \
 		artifact="$(@D)/dist/unix/$$core"_libretro.so; \
 		if [ -s "$$artifact" ]; then \
