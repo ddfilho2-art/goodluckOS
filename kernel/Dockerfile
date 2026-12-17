@@ -11,7 +11,7 @@ ENV ARCH=arm
 ENV CROSS_COMPILE=arm-linux-gnueabihf-
 
 WORKDIR /src
-RUN git clone --depth=1 -b v7.2.9 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
+RUN git clone --depth=1 -b v7.3.8 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
 
 WORKDIR /src/linux
 
@@ -79,6 +79,18 @@ RUN ./scripts/config --enable CONFIG_ARM_APPENDED_DTB && \
     ./scripts/config --enable CONFIG_USB_CONFIGFS_ACM && \
     ./scripts/config --enable CONFIG_USB_CONFIGFS_F_FS && \
     ./scripts/config --enable CONFIG_USB_CONFIGFS_NCM && \
+    ./scripts/config --enable CONFIG_WLAN && \
+    ./scripts/config --enable CONFIG_CFG80211 && \
+    ./scripts/config --enable CONFIG_MAC80211 && \
+    ./scripts/config --enable CONFIG_LEDS_CLASS && \
+    ./scripts/config --enable CONFIG_WLAN_VENDOR_REALTEK && \
+    ./scripts/config --enable CONFIG_WLAN_VENDOR_MEDIATEK && \
+    ./scripts/config --enable CONFIG_WLAN_VENDOR_RALINK && \
+    ./scripts/config --enable CONFIG_WLAN_VENDOR_ATH && \
+    ./scripts/config --enable CONFIG_RTL8XXXU && \
+    ./scripts/config --enable CONFIG_MT7601U && \
+    ./scripts/config --enable CONFIG_RT2800USB && \
+    ./scripts/config --enable CONFIG_ATH9K_HTC && \
     ./scripts/config --enable CONFIG_POSIX_MQUEUE && \
     ./scripts/config --enable CONFIG_INPUT_KEYBOARD && \
     ./scripts/config --enable CONFIG_KEYBOARD_GPIO && \
