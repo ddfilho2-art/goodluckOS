@@ -25,6 +25,8 @@ WORKDIR /src/linux
 #       initcall_debug=1
 
 RUN make sunxi_defconfig
+
+# Wi-Fi and USB network functions for GA36 OTG.
 RUN ./scripts/config --enable CONFIG_ARM_APPENDED_DTB && \
     ./scripts/config --enable CONFIG_ARM_ATAG_DTB_COMPAT && \
     ./scripts/config --set-str CONFIG_CMDLINE "root=/dev/mmcblk0p1 rootfstype=ext4 rootwait rw init=/sbin/init coherent_pool=4m loglevel=8" && \
