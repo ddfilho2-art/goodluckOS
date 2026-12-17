@@ -6,6 +6,7 @@ on:
     branches:
       - dev/mesa-softpipe
       - feature/gpu-profile-overlay
+      - feature/libretro-core-catalog
     paths:
       - "rootfs/**"
       - ".github/workflows/rootfs-experimental.yml"
@@ -50,6 +51,27 @@ jobs:
         run: |
           docker compose run --build --rm goodluck-builder bash -lc "/src/scripts/configure.sh && /src/scripts/build.sh"
 
+      - name: Verify ARMv7 Libretro catalog in rootfs
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ga36-rootfs-check
+          tar -xf rootfs/out/images/rootfs.tar -C /tmp/ga36-rootfs-check
+          catalog=/tmp/ga36-rootfs-check/usr/share/ga36-core-catalog
+          cores=/tmp/ga36-rootfs-check/usr/lib/libretro
+          test -s "$catalog/source-revisions.tsv"
+          test -s "$catalog/optional-core-status.tsv"
+          for core in fceumm snes9x2005 genesis_plus_gx quicknes dosbox pcsx_rearmed gambatte mgba; do
+            test -s "$cores/${core}_libretro.so"
+          done
+          for core_file in "$cores"/*_libretro.so; do
+            readelf -h "$core_file" | grep -q 'Class:.*ELF32'
+            readelf -h "$core_file" | grep -q 'Machine:.*ARM'
+          done
+          mkdir -p rootfs/out/images/core-catalog
+          cp "$catalog/source-revisions.tsv" rootfs/out/images/core-catalog/
+          cp "$catalog/optional-core-status.tsv" rootfs/out/images/core-catalog/
+          find "$cores" -maxdepth 1 -type f -name '*_libretro.so' -printf '%f\n' | sort > rootfs/out/images/core-catalog/installed-cores.txt
+
       - name: Verify overlay package and checksums
         working-directory: rootfs/out/images
         run: |
@@ -78,6 +100,7 @@ jobs:
           name: goodluckos-a33-mesa-lima-softpipe-overlay-buildroot-2026.11
           path: |
             rootfs/out/images/rootfs.tar
+            rootfs/out/images/core-catalog/**
             rootfs/out/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz
             rootfs/out/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz.sha256
             rootfs/out/.config
