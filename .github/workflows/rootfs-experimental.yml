@@ -7,6 +7,7 @@ on:
       - dev/mesa-softpipe
       - dev/hardware-info
       - integration/ga36-suite
+      - feature/ga36-usb-wifi-panel1
     paths:
       - "rootfs/**"
       - "home/**"
