@@ -29,7 +29,8 @@ run() {
     section "SYSTEM"
     run uname -a
     run cat /etc/os-release
-    run cat /proc/cpuinfo
+    echo "CPU info (hardware serial fields omitted):"
+    sed '/^Serial[[:space:]]*:/Id' /proc/cpuinfo 2>/dev/null || true
     if [ -r /proc/device-tree/model ]; then
         echo "Device-tree model:"
         tr '\000' '\n' < /proc/device-tree/model
