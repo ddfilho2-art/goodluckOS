@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - dev/mesa-softpipe
+      - feature/gpu-profile-overlay
     paths:
       - "rootfs/**"
       - ".github/workflows/rootfs-experimental.yml"
@@ -40,7 +41,51 @@ jobs:
           test -s goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz
           test -s goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz.sha256
           sha256sum -c goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz.sha256
-          tar -tzf goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz | grep -q '^./payload/usr/lib/libgallium-26.2.8.so$'
+          tar -tzf goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz | grep -q '^./payload/usr/lib/libgallium-26.2.8.so          tar -tzf goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz | grep -q '^./install-mesa-overlay.sh$'
+
+      - name: Upload diagnostic rootfs, Buildroot config and safe overlay package
+        uses: actions/upload-artifact@v4
+        with:
+          name: goodluckos-a33-mesa-lima-softpipe-overlay-buildroot-2026.11
+          path: |
+            rootfs/out/images/rootfs.tar
+            rootfs/out/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz
+            rootfs/out/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz.sha256
+            rootfs/out/.config
+          if-no-files-found: error
+          retention-days: 30
+          include-hidden-files: true
+
+          tar -tzf goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz | grep -q '^./payload/usr/lib/dri/lima_dri.so          tar -tzf goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz | grep -q '^./install-mesa-overlay.sh$'
+
+      - name: Upload diagnostic rootfs, Buildroot config and safe overlay package
+        uses: actions/upload-artifact@v4
+        with:
+          name: goodluckos-a33-mesa-lima-softpipe-overlay-buildroot-2026.11
+          path: |
+            rootfs/out/images/rootfs.tar
+            rootfs/out/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz
+            rootfs/out/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz.sha256
+            rootfs/out/.config
+          if-no-files-found: error
+          retention-days: 30
+          include-hidden-files: true
+
+          tar -tzf goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz | grep -q '^./payload/usr/lib/dri/swrast_dri.so          tar -tzf goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz | grep -q '^./install-mesa-overlay.sh$'
+
+      - name: Upload diagnostic rootfs, Buildroot config and safe overlay package
+        uses: actions/upload-artifact@v4
+        with:
+          name: goodluckos-a33-mesa-lima-softpipe-overlay-buildroot-2026.11
+          path: |
+            rootfs/out/images/rootfs.tar
+            rootfs/out/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz
+            rootfs/out/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz.sha256
+            rootfs/out/.config
+          if-no-files-found: error
+          retention-days: 30
+          include-hidden-files: true
+
           tar -tzf goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz | grep -q '^./install-mesa-overlay.sh$'
 
       - name: Upload diagnostic rootfs, Buildroot config and safe overlay package
