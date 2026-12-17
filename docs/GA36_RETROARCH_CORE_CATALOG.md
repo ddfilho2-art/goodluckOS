@@ -117,3 +117,21 @@ Resultado: planejamento e branch isolada criados; nenhum core novo compilado/ins
 5. Implementar compilação em grupos, manifesto e validação por core.
 6. Implementar Core Manager, associação persistente e wrapper de lançamento.
 7. Compilar em Actions, analisar logs e artefatos; só então solicitar teste físico.
+
+
+## Diário de execução — continuação em 2026-12-17
+
+### Primeira ampliação da receita e CI isolada
+
+1. Criada branch `feature/libretro-core-catalog` a partir de `feature/gpu-profile-overlay`, commit de origem `4517c7adfe7d59a9f11c956564b689c6fcf70c54`.
+2. Criado este espelho de plano em `docs/GA36_RETROARCH_CORE_CATALOG.md`, commit inicial `f86e2a3a571d3761d8c7863463048d1d096400fc`.
+3. Consultado o HEAD upstream de `libretro/libretro-super`: `93f0b2ea66d1a1ea335c18d6009245958cc3e4a0`; SHA fixado na receita dedicada.
+4. Ampliada `rootfs/package/libretro-cores/libretro-cores.mk`: oito cores obrigatórios preservados (incluindo mGBA via CMake) e 23 opcionais adicionados para tentativa separada.
+5. Falhas/ausência de opcionais não devem bloquear a base; resultados registrados em `optional-core-status.tsv`. Revisões dos repositórios são registradas em `source-revisions.tsv`.
+6. Workflow ampliado para a branch dedicada; adicionado teste de presença dos cores obrigatórios, manifestos e validação ELF32/ARM para todos os cores instalados.
+7. Actions #57 e #58 foram canceladas durante correções sequenciais por causa de `cancel-in-progress`. A execução mais recente é #59, commit `c75784e0ba25a7aab61bb3379c536684892257a7`, em andamento na última consulta.
+8. Actions #56 da branch gráfica também permanecia em andamento na última consulta; não foi alterada nem cancelada pela branch dedicada.
+
+**Resultado:** primeira etapa de ampliação publicada e em compilação. Não há confirmação de quais opcionais compilaram até a leitura dos logs e dos manifestos. Core Manager e novos lançadores ainda não foram implementados.
+
+**Próximo passo:** acompanhar Actions #59; corrigir falhas; auditar manifestos e ELF; depois implementar Core Manager e wrapper de lançamento.
