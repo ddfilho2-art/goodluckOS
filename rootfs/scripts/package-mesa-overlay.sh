@@ -54,6 +54,13 @@ done
 [ "$found_libgcc" -eq 1 ] || fail "libgcc_s runtime missing under $TARGET/lib"
 
 cp -a "$TARGET/usr/lib/gbm/dri_gbm.so" "$PAYLOAD/lib/gbm/"
+
+# Include the DRI modules required by Gallium's EGL/GBM platform.
+[ -d "$TARGET/usr/lib/dri" ] || fail "Mesa DRI module directory missing"
+mkdir -p "$PAYLOAD/lib/dri"
+cp -a "$TARGET/usr/lib/dri/." "$PAYLOAD/lib/dri/"
+[ -s "$PAYLOAD/lib/dri/lima_dri.so" ] || fail "Lima DRI module missing from target"
+[ -s "$PAYLOAD/lib/dri/swrast_dri.so" ] || fail "Softpipe swrast DRI module missing from target"
 cp -a "$TARGET/usr/bin/egl-gles-probe" "$PAYLOAD/bin/"
 cp -a "$SOURCE_DIR/run-egl-probes.sh" "$PAYLOAD/bin/"
 cp -a "$SOURCE_DIR/gpu-probe.sh" "$PAYLOAD/bin/goodluckos-gpu-probe"
