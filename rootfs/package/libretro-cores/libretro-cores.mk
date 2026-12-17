@@ -24,8 +24,18 @@ LIBRETRO_MAJOR_CORES_LIST = \
 CMAKE_LIBRETRO_CORES_LIST = \
 	mgba
 
+LIBRETRO_REQUIRED_CORES = \
+	fceumm \
+	snes9x2005 \
+	genesis_plus_gx \
+	quicknes \
+	dosbox \
+	pcsx_rearmed \
+	gambatte \
+	mgba
 
 define LIBRETRO_CORES_RUN_FETCH
+	cp $(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/libretro-cores/libretro-config-user.sh $(@D)/libretro-config-user.sh
 	cd $(@D) && ./libretro-fetch.sh $(LIBRETRO_MAJOR_CORES_LIST)
 	cd $(@D) && ./libretro-fetch.sh $(CMAKE_LIBRETRO_CORES_LIST)
 endef
@@ -60,12 +70,21 @@ define LIBRETRO_CORES_BUILD_CMDS
 
 	mkdir -p $(@D)/dist/unix
 	cp $(@D)/libretro-mgba/build/mgba_libretro.so $(@D)/dist/unix/mgba_libretro.so
+
+	@set -eu; for core in $(LIBRETRO_REQUIRED_CORES); do \
+		artifact="$(@D)/dist/unix/$${core}_libretro.so"; \
+		if [ ! -s "$$artifact" ]; then \
+			echo "ERROR: required libretro core artifact missing or empty: $$artifact" >&2; \
+			exit 1; \
+		fi; \
+	done
 endef
 
 define LIBRETRO_CORES_INSTALL_TARGET_CMDS
 	$(INSTALL) -d $(TARGET_DIR)/usr/lib/libretro
-	find $(@D)/dist/unix -name "*_libretro.so" -exec \
-		$(INSTALL) -D -m 0755 {} $(TARGET_DIR)/usr/lib/libretro/ \;
+	for core in $(LIBRETRO_REQUIRED_CORES); do \
+		$(INSTALL) -m 0755 $(@D)/dist/unix/$${core}_libretro.so $(TARGET_DIR)/usr/lib/libretro/; \
+	done
 endef
 
 $(eval $(generic-package))
