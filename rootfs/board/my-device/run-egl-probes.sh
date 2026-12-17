@@ -15,6 +15,7 @@ LIMA_PASS=0
 [ -x "$PROBE" ] || { echo "Probe missing: $PROBE" >&2; exit 2; }
 export LD_LIBRARY_PATH="$PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export GBM_BACKENDS_PATH="$PREFIX/lib/gbm"
+export LIBGL_DRIVERS_PATH="$PREFIX/lib/dri"
 export MESA_SHADER_CACHE_DIR="${MESA_SHADER_CACHE_DIR:-${HOME:-/home/player}/.cache/goodluckos-mesa}"
 export MESA_SHADER_CACHE_MAX_SIZE="${MESA_SHADER_CACHE_MAX_SIZE:-32M}"
 mkdir -p "$MESA_SHADER_CACHE_DIR" 2>/dev/null || true
