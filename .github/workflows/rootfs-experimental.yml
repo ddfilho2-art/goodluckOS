@@ -43,6 +43,7 @@ jobs:
           grep -qx 'export platform=linux-armv7-neon' rootfs/package/libretro-cores/libretro-config-user.sh
           grep -q 'CXX11="$(TARGET_CXX)"' rootfs/package/libretro-cores/libretro-cores.mk
           grep -q 'CXX17="$(TARGET_CXX)"' rootfs/package/libretro-cores/libretro-cores.mk
+          grep -q 'libretro_dosbox_build_platform="unix"' rootfs/package/libretro-cores/libretro-cores.mk
 
       - name: Build rootfs, EGL/GLES probe and overlay package
         working-directory: rootfs
