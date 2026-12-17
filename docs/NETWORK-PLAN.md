@@ -68,7 +68,7 @@ Do not promise simultaneous Wi-Fi-host and USB-gadget operation on the same phys
 - Do not collect Wi-Fi scan results, SSIDs, passwords or saved credentials.
 - Do not modify the running system.
 
-Diagnostic helper: `GA36_NETWORK_DIAGNOSE.sh`.
+Diagnostic helpers: `GA36_NETWORK_DIAGNOSE.sh` (full read-only report) and `ga36-wifi-detect.sh` (USB IDs, bound drivers and wireless interfaces; no Wi-Fi scan).
 
 ### Phase 1 — Validate USB gadget/NCM on the user's Panel 1
 
@@ -90,7 +90,7 @@ Diagnostic helper: `GA36_NETWORK_DIAGNOSE.sh`.
 
 - Add only the required userspace packages after verifying Buildroot 2026.11 package symbols and dependencies.
 - Select in-kernel Wi-Fi drivers based on actual USB adapter chipset IDs, not retail model names alone.
-- Package only required firmware blobs with license/provenance checks.
+- Package only required firmware blobs with license/provenance checks. MT7601U and the existing Ralink/ath9k/Realtek firmware selections are declared; MT76x2U firmware is not yet selected by Buildroot 2026.11 and must be added with a verified package patch before claiming that chipset fully supported.
 - Add connection management using `wpa_supplicant`, `iw` and DHCP.
 - Store credentials with restrictive permissions; never include them in diagnostics or logs.
 - Keep Wi-Fi support optional if it materially increases the rootfs.
@@ -119,6 +119,7 @@ Expose five choices: Files (MTP), USB Internet (NCM), USB Internet (ECM), USB In
 - [ ] Test RNDIS on Windows 10 and ECM on Linux; keep each as a selectable, mutually exclusive gadget mode.
 - [ ] Confirm USB host role and VBUS.
 - [ ] Select and validate Wi-Fi adapter chipset(s).
-- [ ] Validate MT76x2U firmware availability and RTL8188EU/rtl8xxxu support for the pinned kernel.
+- [ ] Add and verify MT76x2U firmware packaging; kernel driver alone is not sufficient.
+- [ ] Validate RTL8188EU/rtl8xxxu support for the pinned kernel or prepare a maintained backport.
 - [ ] Add Wi-Fi packages, drivers and firmware.
 - [ ] Implement/test integrated Network Manager UI.
