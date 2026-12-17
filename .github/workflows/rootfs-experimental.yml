@@ -30,7 +30,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Validate overlay scripts and ARMv7 libretro configuration
+      - name: Validate overlay scripts, DOSBox patch and ARMv7 libretro configuration
         run: |
           set -euo pipefail
           bash -n rootfs/scripts/package-mesa-overlay.sh
@@ -40,10 +40,13 @@ jobs:
           sh -n rootfs/board/my-device/gpu-probe.sh
           sh -n rootfs/board/my-device/retroarch-lima.sh
           sh -n rootfs/board/my-device/retroarch-softpipe.sh
+          sh -n rootfs/package/libretro-cores/patch-dosbox-rule.sh
+          sh -n rootfs/package/libretro-cores/tests/test-patch-dosbox-rule.sh
+          sh rootfs/package/libretro-cores/tests/test-patch-dosbox-rule.sh
           grep -qx 'export platform=linux-armv7-neon' rootfs/package/libretro-cores/libretro-config-user.sh
           grep -q 'CXX11="$(TARGET_CXX)"' rootfs/package/libretro-cores/libretro-cores.mk
           grep -q 'CXX17="$(TARGET_CXX)"' rootfs/package/libretro-cores/libretro-cores.mk
-          grep -q 'libretro_dosbox_build_platform="unix"' rootfs/package/libretro-cores/libretro-cores.mk
+          grep -q 'patch-dosbox-rule.sh' rootfs/package/libretro-cores/libretro-cores.mk
 
       - name: Build rootfs, EGL/GLES probe and overlay package
         working-directory: rootfs
