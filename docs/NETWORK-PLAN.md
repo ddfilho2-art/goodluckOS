@@ -24,6 +24,19 @@ The user also wants the system to retain normal file transfer (MTP) where hardwa
 - Upstream documents that MTP and NCM cannot run together on this A23/A33 OTG controller because the composite functions exceed the available IN endpoint budget.
 - The experimental Buildroot defconfig in `dev/mesa-softpipe` includes Dropbear and the MTP daemon, but does not currently enable a complete Wi-Fi client userspace stack such as `wpa_supplicant` and `iw`.
 
+## Kernel and Device Tree review (Panel 1 recovery branch)
+
+The separate Panel 1 kernel packaging branch was inspected without changing it:
+
+- Its Dockerfile pins stable Linux **v7.3.8** and starts from `sunxi_defconfig`.
+- It explicitly enables `CONFIG_USB_MUSB_HDRC`, `CONFIG_USB_MUSB_SUNXI`, `CONFIG_USB_MUSB_DUAL_ROLE`, `CONFIG_PHY_SUN4I_USB`, EHCI/OHCI host controllers, and USB ConfigFS gadget support.
+- It explicitly enables the ConfigFS ACM, FunctionFS and NCM functions, which are the kernel pieces required by the existing serial + MTP/NCM gadget design.
+- The A33 device tree includes the common GA36-MB DTSI, where `&usb_otg` is `dr_mode = "otg"`, the USB PHY uses the PH8 ID-detect GPIO and the USB power-supply node, and EHCI/OHCI are enabled.
+- The A23 DTSI contains additional AXP223/VBUS details. Those A23-specific changes must not be copied into the user's A33 Gecko device tree without evidence.
+- The kernel Dockerfile does not explicitly enable a set of Wi-Fi chipset drivers. The final generated kernel `.config` still needs inspection before deciding which drivers are missing.
+
+This is evidence that the current Panel 1 kernel build intends to support dual-role USB and NCM gadget mode. It is not proof that the GA36-MB A33 Gecko board's OTG port enumerates correctly in host or device mode.
+
 ## Hardware risk / blocker
 
 A separate GA36-MB A33 Rhododendron report describes the OTG port not being enumerated by Windows. Another GA36-MB V1.2 report describes broader OTG host/device failures on an A23 variant. These reports do not prove that this user's A33 Gecko board has the same fault, but they show that enabling software packages alone is insufficient.
