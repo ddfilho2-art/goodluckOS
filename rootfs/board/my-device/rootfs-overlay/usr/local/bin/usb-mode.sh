@@ -1,19 +1,23 @@
 #!/bin/sh
-# usb-mode.sh get|mtp|network
+# usb-mode.sh get|mtp|network|ncm|ecm|rndis
 # What the USB OTG port offers a PC, next to the serial console:
 #   mtp      HOME over MTP (default)
-#   network  USB network (NCM): the console is 192.168.36.1, SSH as root
+#   ncm      USB Ethernet (CDC NCM; default network protocol)
+#   ecm      USB Ethernet (CDC ECM; Linux hosts)
+#   rndis    USB Ethernet (RNDIS; Windows compatibility)
+#   network  Backward-compatible alias for ncm
 # The mode is kept across reboots. Setting a mode restarts the USB gadget, also when it is
 # the current one, so a failed switch can be retried.
 
 MODE_FILE=/etc/player-flags/usb-mode
 
 cur=$(cat "$MODE_FILE" 2>/dev/null)
-[ "$cur" = network ] || cur=mtp
+case "$cur" in ncm|ecm|rndis) ;; network) cur=ncm ;; *) cur=mtp ;; esac
 
 case "$1" in
     get)         echo "$cur"; exit 0 ;;
-    mtp|network) new=$1 ;;
+    mtp|ncm|ecm|rndis) new=$1 ;;
+    network) new=ncm ;;
     *)           echo "usage: $0 get|mtp|network" >&2; exit 2 ;;
 esac
 
