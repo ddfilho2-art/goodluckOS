@@ -33,6 +33,13 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Validate USB and Wi-Fi helper scripts
+        run: |
+          set -euo pipefail
+          sh -n rootfs/board/my-device/rootfs-overlay/etc/init.d/S30usb-gadget
+          sh -n rootfs/board/my-device/rootfs-overlay/usr/local/bin/usb-mode.sh
+          sh -n rootfs/board/my-device/rootfs-overlay/usr/local/bin/ga36-wifi-detect.sh
+
       - name: Build root filesystem
         working-directory: rootfs
         run: |
