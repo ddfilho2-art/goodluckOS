@@ -42,4 +42,4 @@ tar --format=pax --owner=0 --group=0 --numeric-owner -rf "$IMAGE" \
 echo "[+] ARM EGL/GLES runtime probe added to rootfs.tar"
 
 # Create a small, reversible userspace package. Do NOT install rootfs.tar as this package.
-"/src/scripts/package-mesa-overlay.sh" "$TARGET" "/src/out/images"
+bash "/src/scripts/package-mesa-overlay.sh" "$TARGET" "/src/out/images"
