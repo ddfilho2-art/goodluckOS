@@ -26,6 +26,9 @@ else
     esac
 fi
 rm -rf "$DEST"
+# Remove the installed copy of this helper so an empty overlay prefix can be
+# removed completely. Unlinking a running script is safe on Linux.
+rm -f "$PREFIX/uninstall-mesa-overlay.sh"
 rmdir "$PREFIX/versions" 2>/dev/null || true
 rmdir "$PREFIX" 2>/dev/null || true
 echo "Mesa $VERSION overlay removed. Base GoodLuckOS graphics files were not changed."
