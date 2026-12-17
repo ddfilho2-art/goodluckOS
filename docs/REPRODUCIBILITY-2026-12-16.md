@@ -36,7 +36,7 @@
 - `egl-gles-probe.c`: `_GNU_SOURCE` como primeira definição, antes dos headers.
 - `run-egl-probes.sh`: percorre os nós `/dev/dri/renderD*` e `/dev/dri/card*` e tenta Lima em cada um, em vez de presumir que o primeiro nó DRM é a Mali. O Softpipe segue como teste EGL surfaceless independente.
 - `build.sh`: define RUNPATH `$ORIGIN/../lib` para o probe; remove entradas antigas do `rootfs.tar` antes de anexar o probe, tornando a etapa repetível; chama o empacotador isolado somente após build completo.
-- `libretro-config-user.sh`: corrige DOSBox para `libretro/Makefile` em `libretro/` e fixa as flags Cortex-A7 / NEON / hard-float para esse core, pois a máquina do CI é x86_64 e o toolchain é cross ARM.
+- `libretro-config-user.sh`: define as flags Cortex-A7 / NEON / hard-float, pois a máquina do CI é x86_64 e o toolchain é cross ARM. Como `libretro-build-common.sh` carrega `rules.d/core-rules.sh` depois de ler a configuração local, o hook de extração do pacote aplica a correção de DOSBox diretamente ao arquivo de regras antes dos passos fetch/build: `libretro_dosbox_build_subdir=libretro` e `libretro_dosbox_build_makefile=Makefile`.
 - `libretro-cores.mk`: passa a validar todos os cores obrigatórios, incluindo DOSBox e mGBA, antes de declarar a receita construída/instalável.
 - Workflow: inclui o `.config` oculto e publica separadamente o pacote de overlay e seu checksum, além do rootfs diagnóstico.
 
