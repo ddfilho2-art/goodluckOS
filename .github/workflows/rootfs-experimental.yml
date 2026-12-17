@@ -30,7 +30,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Validate overlay scripts, DOSBox patch and ARMv7 libretro configuration
+      - name: Validate overlay scripts, DOSBox patch, ARMv7 libretro ABI and GPU configuration
         run: |
           set -euo pipefail
           bash -n rootfs/scripts/package-mesa-overlay.sh
@@ -42,11 +42,16 @@ jobs:
           sh -n rootfs/board/my-device/retroarch-softpipe.sh
           sh -n rootfs/package/libretro-cores/patch-dosbox-rule.sh
           sh -n rootfs/package/libretro-cores/tests/test-patch-dosbox-rule.sh
+          sh -n rootfs/package/libretro-cores/check-libretro-cores.sh
+          sh -n rootfs/package/libretro-cores/tests/test-check-libretro-cores.sh
           sh rootfs/package/libretro-cores/tests/test-patch-dosbox-rule.sh
+          sh rootfs/package/libretro-cores/tests/test-check-libretro-cores.sh
+          grep -qx 'LIBRETRO_CORES_VERSION = 93f0b2ea66d1a1ea335c18d6009245958cc3e4a0' rootfs/package/libretro-cores/libretro-cores.mk
           grep -qx 'export platform=linux-armv7-neon' rootfs/package/libretro-cores/libretro-config-user.sh
           grep -q 'CXX11="$(TARGET_CXX)"' rootfs/package/libretro-cores/libretro-cores.mk
           grep -q 'CXX17="$(TARGET_CXX)"' rootfs/package/libretro-cores/libretro-cores.mk
           grep -q 'patch-dosbox-rule.sh' rootfs/package/libretro-cores/libretro-cores.mk
+          grep -q 'check-libretro-cores.sh' rootfs/package/libretro-cores/libretro-cores.mk
 
       - name: Build rootfs, EGL/GLES probe and overlay package
         working-directory: rootfs
