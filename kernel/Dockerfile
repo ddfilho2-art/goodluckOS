@@ -96,7 +96,6 @@ RUN ./scripts/config --enable CONFIG_ARM_APPENDED_DTB && \
     ./scripts/config --enable CONFIG_WLAN_VENDOR_RALINK && \
     ./scripts/config --enable CONFIG_WLAN_VENDOR_ATH && \
     ./scripts/config --enable CONFIG_MT7601U && \
-    ./scripts/config --enable CONFIG_MT76x2U && \
     ./scripts/config --enable CONFIG_RT2X00 && \
     ./scripts/config --enable CONFIG_RT2800USB && \
     ./scripts/config --enable CONFIG_ATH9K_HTC && \
