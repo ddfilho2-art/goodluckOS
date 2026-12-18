@@ -199,3 +199,24 @@ Resultado: planejamento e branch isolada criados; nenhum core novo compilado/ins
 - A macro é específica do trecho ESFMU do DOSBox; não altera o kernel, Device Tree, driver gráfico ou configurações de painel.
 
 **Estado:** correções publicadas e novas Actions disparadas pelo push. Ainda não há build aprovado nem pacote instalável. Acompanhar as duas novas execuções, revisar o log de DOSBox até o link e validar os oito cores obrigatórios, ELF32/ARM hard-float, manifesto e overlay antes de empacotar.
+
+
+### Auditoria adicional das Actions #56 e #61 — 2026-12-18
+
+**Actions #61 (run ID 50115020461, commit `b0361d3f`)**
+
+- A causa final do bloqueio foi a ausência de `dosbox_libretro.so`. O log mostra que o core DOSBox falhou ao compilar `src/gui/midi.cpp`: `fatal error: libretro.h: No such file or directory`. O teste prévio de submódulo não foi suficiente para garantir o include no contexto real de compilação.
+- O log também identificou falhas independentes no lote opcional: Snes9x 2010 não linkou `ceilf`; PicoDrive encontrou incompatibilidade `RFILE *`/ `FILE *`; BlastEm não encontrou `python3` no PATH do build; SameBoy não encontrou `hexdump`; DOSBox Pure produziu ELF ARM, mas tentou usar o `strip` host x86 e falhou.
+- O lote opcional não deve impedir a geração do rootfs. A receita foi ajustada para mover DOSBox da lista obrigatória para a lista opcional, mantendo-o no catálogo de tentativa, e para usar explicitamente `$(TARGET_CROSS)strip` nos lotes de cores. Isso é isolamento de falha, não uma declaração de que DOSBox já está funcional.
+
+**Actions #56 (run ID 50099701634, commit `4517c7a`)**
+
+- Falha distinta e anterior: erro de aspas no comando `grep` da regra de extração DOSBox (`unexpected EOF while looking for matching quote`). O ramo gráfico já recebeu correções posteriores com script de patch separado; não foi alterado por esta correção do catálogo.
+
+**Nova compilação**
+
+- Commit `266abd7fdc61fa27499a0a82199650879a98f1c7`: DOSBox passou a ser opcional e a receita passou a usar o cross-strip ARM.
+- Actions #88, run ID `50284062468`, foi disparada para esse commit. Na consulta inicial estava pendente; não existe ainda resultado de build nem artefato aprovado.
+- Actions #86, run ID `50283821040`, estava em execução para o commit imediatamente anterior `d475d287...`; o push subsequente acionou a política de concorrência por branch e pode cancelar essa execução. A #88 é a execução que deve ser avaliada para o estado mais recente.
+
+**Próxima verificação obrigatória:** confirmar que o rootfs termina, inspecionar `optional-core-status.tsv`, `source-revisions.tsv` e `installed-cores.txt`, validar todos os arquivos `.so` como ELF32/ARM, e somente então montar o pacote. DOSBox continua explicitamente em avaliação até compilar e passar a validação ELF.
