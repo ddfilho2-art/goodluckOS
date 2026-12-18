@@ -13,14 +13,20 @@ Clear the flag before cutting the power on AXP221/AXP223.
 diff --git a/drivers/mfd/axp20x.c b/drivers/mfd/axp20x.c
 --- a/drivers/mfd/axp20x.c
 +++ b/drivers/mfd/axp20x.c
-@@ -1244,6 +1244,7 @@ static int axp20x_power_off(struct sys_off_data *data)
+@@ -1241,18 +1241,26 @@ static int axp20x_power_off(struct sys_off_data *data)
+ static int axp20x_power_off(struct sys_off_data *data)
+ {
  	struct axp20x_dev *axp20x = data->cb_data;
  	unsigned int shutdown_reg;
 +	int ret;
  
  	switch (axp20x->variant) {
  	case AXP323_ID:
-@@ -1253,6 +1254,12 @@ static int axp20x_power_off(struct sys_off_data *data)
+ 	case AXP313A_ID:
+ 		shutdown_reg = AXP313A_SHUTDOWN_CTRL;
+ 		break;
+ 	default:
+ 		shutdown_reg = AXP20X_OFF_CTRL;
  		break;
  	}
  
