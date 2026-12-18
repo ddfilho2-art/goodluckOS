@@ -7,6 +7,8 @@
 # Pin the libretro-super ruleset so upstream master movement cannot silently
 # change the fetch/build recipe during an otherwise identical Buildroot build.
 LIBRETRO_CORES_VERSION = 93f0b2ea66d1a1ea335c18d6009245958cc3e4a0
+# Pin the DOSBox-X wrapper repo separately; it contains a required Git submodule.
+LIBRETRO_DOSBOX_COMMIT = db9957b5ea85268d7f84c89bf5c596763e184788
 LIBRETRO_CORES_SITE = https://github.com/libretro/libretro-super.git
 LIBRETRO_CORES_SITE_METHOD = git
 LIBRETRO_CORES_LICENSE = Various (GPL-2.0+, MIT, Non-Commercial)
@@ -40,6 +42,7 @@ define LIBRETRO_CORES_RUN_FETCH
 	cp $(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/libretro-cores/libretro-config-user.sh $(@D)/libretro-config-user.sh
 	sh "$(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/libretro-cores/patch-dosbox-rule.sh" "$(@D)"
 	cd $(@D) && ./libretro-fetch.sh $(LIBRETRO_MAJOR_CORES_LIST)
+	sh "$(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/libretro-cores/prepare-dosbox-source.sh" "$(@D)/libretro-dosbox" "$(LIBRETRO_DOSBOX_COMMIT)"
 	cd $(@D) && ./libretro-fetch.sh $(CMAKE_LIBRETRO_CORES_LIST)
 endef
 LIBRETRO_CORES_POST_EXTRACT_HOOKS += LIBRETRO_CORES_RUN_FETCH
