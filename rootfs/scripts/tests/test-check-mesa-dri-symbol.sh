@@ -6,7 +6,7 @@ CHECK="$ROOT/check-mesa-dri-symbol.sh"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-touch "$TMP/libgallium-test.so"
+printf "readelf fixture" > "$TMP/libgallium-test.so"
 cat > "$TMP/readelf-output" <<'SYMS'
 Symbol table '.dynsym' contains 3 entries:
    1: 00001234    20 FUNC    GLOBAL DEFAULT   12 __driDriverGetExtensions_lima@@libgallium-26.2.8.so
