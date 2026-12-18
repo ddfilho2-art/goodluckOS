@@ -97,10 +97,9 @@ jobs:
           grep -qx './payload/usr/lib/libgbm.so.1.0.0' overlay-files.txt
           grep -qx './payload/usr/lib/libgallium-26.2.8.so' overlay-files.txt
           grep -qx './payload/usr/lib/gbm/dri_gbm.so' overlay-files.txt
-          grep -qx './payload/usr/lib/dri/lima_dri.so' overlay-files.txt
-          grep -qx './payload/usr/lib/dri/swrast_dri.so' overlay-files.txt
           grep -qx './payload/usr/bin/egl-gles-probe' overlay-files.txt
           grep -qx './MANIFEST.txt' overlay-files.txt
+          tar -xOzf "$archive" ./MANIFEST.txt | grep -q 'Gallium drivers: Lima + Softpipe linked into libgallium-26.2.8.so'
           grep -qx './SHA256SUMS' overlay-files.txt
           grep -qx './install-mesa-overlay.sh' overlay-files.txt
           grep -qx './uninstall-mesa-overlay.sh' overlay-files.txt
