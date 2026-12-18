@@ -16,12 +16,12 @@ command -v git >/dev/null 2>&1 || fail "git is required for this test"
 [ -f "$PREPARE" ] || fail "preparation helper missing"
 sh -n "$PREPARE"
 
-git config --global user.name "GoodLuckOS CI Test"
-git config --global user.email "ci@example.invalid"
 
 # Create a local libretro-common remote with the exact header DOSBox needs.
 git init --bare "$TMP_ROOT/libretro-common.git" >/dev/null
 git clone "$TMP_ROOT/libretro-common.git" "$TMP_ROOT/libretro-common" >/dev/null 2>&1
+git -C "$TMP_ROOT/libretro-common" config user.name "GoodLuckOS CI Test"
+git -C "$TMP_ROOT/libretro-common" config user.email "ci@example.invalid"
 mkdir -p "$TMP_ROOT/libretro-common/include"
 printf '%s\n' '/* fixture libretro API header */' > "$TMP_ROOT/libretro-common/include/libretro.h"
 git -C "$TMP_ROOT/libretro-common" add include/libretro.h
@@ -30,6 +30,8 @@ git -C "$TMP_ROOT/libretro-common" push origin HEAD:master >/dev/null
 
 # Create a DOSBox parent repository containing a gitlink to that submodule.
 git init "$TMP_ROOT/dosbox-source" >/dev/null
+git -C "$TMP_ROOT/dosbox-source" config user.name "GoodLuckOS CI Test"
+git -C "$TMP_ROOT/dosbox-source" config user.email "ci@example.invalid"
 mkdir -p "$TMP_ROOT/dosbox-source/libretro"
 git -C "$TMP_ROOT/dosbox-source" -c protocol.file.allow=always submodule add \
     "$TMP_ROOT/libretro-common.git" libretro/libretro-common >/dev/null 2>&1
