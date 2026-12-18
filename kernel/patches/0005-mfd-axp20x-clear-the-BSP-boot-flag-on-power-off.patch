@@ -13,14 +13,24 @@ Clear the flag before cutting the power on AXP221/AXP223.
 diff --git a/drivers/mfd/axp20x.c b/drivers/mfd/axp20x.c
 --- a/drivers/mfd/axp20x.c
 +++ b/drivers/mfd/axp20x.c
-@@ -1252,6 +1252,10 @@
- 		shutdown_reg = AXP20X_OFF_CTRL;
+@@ -1244,6 +1244,7 @@ static int axp20x_power_off(struct sys_off_data *data)
+ 	struct axp20x_dev *axp20x = data->cb_data;
+ 	unsigned int shutdown_reg;
++	int ret;
+ 
+ 	switch (axp20x->variant) {
+ 	case AXP323_ID:
+@@ -1253,6 +1254,12 @@ static int axp20x_power_off(struct sys_off_data *data)
  		break;
  	}
+ 
++	/* The BSP u-boot skips its charger screen while this holds 0x0e. */
++	if (axp20x->variant == AXP221_ID || axp20x->variant == AXP223_ID) {
++		ret = regmap_write(axp20x->regmap, AXP20X_DATACACHE(11), 0);
++		if (ret)
++			dev_warn(axp20x->dev, "failed to clear BSP boot flag: %d\n", ret);
++	}
 +
-+	/* the BSP u-boot skips its charger screen while this holds 0x0e */
-+	if (axp20x->variant == AXP221_ID || axp20x->variant == AXP223_ID)
-+		regmap_write(axp20x->regmap, AXP20X_DATACACHE(11), 0);
+ 	regmap_set_bits(axp20x->regmap, shutdown_reg, AXP20X_OFF);
  
- 	regmap_write(axp20x->regmap, shutdown_reg, AXP20X_OFF);
- 
+ 	/* Give capacitors etc. time to drain to avoid kernel panic msg. */
