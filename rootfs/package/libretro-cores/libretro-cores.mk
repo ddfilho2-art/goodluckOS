@@ -99,28 +99,7 @@ define LIBRETRO_CORES_BUILD_CMDS
 
 	sh "$(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/libretro-cores/check-libretro-cores.sh" "$(@D)/dist/unix" "$(TARGET_CROSS)readelf" $(LIBRETRO_REQUIRED_CORES)
 
-	@set -eu; \
-	manifest="$(@D)/source-revisions.tsv"; \
-	printf 'source_directory\tgit_commit\n' > "$$manifest"; \
-	printf 'libretro-super\t%s\n' "$$(git -C $(@D) rev-parse HEAD)" >> "$$manifest"; \
-	for source in $(@D)/libretro-*; do \
-		if [ -d "$$source/.git" ]; then \
-			printf '%s\t%s\n' "$$(basename "$$source")" "$$(git -C "$$source" rev-parse HEAD)"; \
-		fi; \
-	done | sort >> "$$manifest"; \
-	status="$(@D)/optional-core-status.tsv"; \
-	printf 'core_id\tbuild_status\tartifact\n' > "$$status"; \
-	for core in $(LIBRETRO_OPTIONAL_CORES_LIST); do \
-		artifact="$(@D)/dist/unix/$$core"_libretro.so; \
-		if [ -s "$artifact" ] && readelf -h "$artifact" | grep -q 'Class:.*ELF32' && readelf -h "$artifact" | grep -q 'Machine:.*ARM'; then \
-			printf '%s\tBUILT\t%s\n' "$core" "$core"_libretro.so >> "$status"; \
-		elif [ -s "$artifact" ]; then \
-			rm -f "$artifact"; \
-			printf '%s\tINVALID_ELF_REMOVED\t-\n' "$core" >> "$status"; \
-		else \
-			printf '%s\tNOT_EMITTED\t-\n' "$core" >> "$status"; \
-		fi; \
-	done
+	sh "$(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/libretro-cores/record-libretro-core-catalog.sh" "$(@D)/dist/unix" "$(TARGET_CROSS)readelf" "$(LIBRETRO_CORES_VERSION)" $(LIBRETRO_OPTIONAL_CORES_LIST)
 endef
 
 define LIBRETRO_CORES_INSTALL_TARGET_CMDS
