@@ -40,6 +40,8 @@ jobs:
           sh -n rootfs/board/my-device/rootfs-overlay/usr/local/bin/usb-mode.sh
           sh -n rootfs/board/my-device/rootfs-overlay/usr/local/bin/ga36-wifi-detect.sh
           sh -n rootfs/board/my-device/rootfs-overlay/usr/local/bin/ga36-wifi-connect.sh
+          sh -n rootfs/board/my-device/rootfs-overlay/usr/share/udhcpc/usb0.script
+          sh rootfs/board/my-device/rootfs-overlay/usr/share/udhcpc/usb0.script --self-test
 
       - name: Build root filesystem
         working-directory: rootfs

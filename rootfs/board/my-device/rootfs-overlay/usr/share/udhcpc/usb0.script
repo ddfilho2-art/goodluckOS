@@ -4,6 +4,53 @@
 LEASE=/run/udhcpc.usb0.lease
 RESOLV=/etc/resolv.conf
 
+# BusyBox udhcpc exports "subnet" as a dotted netmask (for example,
+# 255.255.255.0). ip address expects a prefix length, so normalize it.
+mask_to_prefix() {
+    value="$1"
+    case "$value" in
+        *.*)
+            IFS=. read -r a b c d <<EOF
+$value
+EOF
+            prefix=0
+            partial=0
+            for octet in "$a" "$b" "$c" "$d"; do
+                if [ "$partial" -eq 1 ]; then
+                    [ "$octet" = "0" ] || { echo 24; return; }
+                    continue
+                fi
+                case "$octet" in
+                    255) prefix=$((prefix + 8)) ;;
+                    254) prefix=$((prefix + 7)); partial=1 ;;
+                    252) prefix=$((prefix + 6)); partial=1 ;;
+                    248) prefix=$((prefix + 5)); partial=1 ;;
+                    240) prefix=$((prefix + 4)); partial=1 ;;
+                    224) prefix=$((prefix + 3)); partial=1 ;;
+                    192) prefix=$((prefix + 2)); partial=1 ;;
+                    128) prefix=$((prefix + 1)); partial=1 ;;
+                    0) partial=1 ;;
+                    *) echo 24; return ;;
+                esac
+            done
+            echo "$prefix"
+            ;;
+        '') echo 24 ;;
+        *[!0-9]*) echo 24 ;;
+        *) [ "$value" -le 32 ] 2>/dev/null && echo "$value" || echo 24 ;;
+    esac
+}
+
+if [ "$1" = "--self-test" ]; then
+    [ "$(mask_to_prefix 255.255.255.0)" = "24" ] || exit 1
+    [ "$(mask_to_prefix 255.255.0.0)" = "16" ] || exit 1
+    [ "$(mask_to_prefix 255.255.255.128)" = "25" ] || exit 1
+    [ "$(mask_to_prefix 255.255.255.252)" = "30" ] || exit 1
+    [ "$(mask_to_prefix 24)" = "24" ] || exit 1
+    echo "PASS: DHCP netmask-to-prefix conversion"
+    exit 0
+fi
+
 # resolv.conf may be a symlink to /tmp, so it is rewritten, not replaced
 drop_dns() {
     t=$(mktemp)
@@ -25,7 +72,9 @@ case "$1" in
         drop_dns
         ;;
     renew|bound)
-        new="$ip/${mask:-${subnet:-24}}"
+        subnet_value=${mask:-${subnet:-24}}
+        prefix=$(mask_to_prefix "$subnet_value")
+        new="$ip/$prefix"
         if [ "$(cat $LEASE 2>/dev/null)" != "$new" ]; then
             drop_lease
             ip addr add "$new" dev "$interface" && echo "$new" > $LEASE

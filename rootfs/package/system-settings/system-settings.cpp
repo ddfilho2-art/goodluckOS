@@ -546,7 +546,7 @@ int main(int argc, char* argv[]) {
 
             section_headear("USB");
             bool usb_network_selected = (usb_mode == "ncm" || usb_mode == "ecm" || usb_mode == "rndis");
-            if (ImGui::RadioButton("Files (MTP)", usb_mode == "mtp") && usb_mode != "mtp") {
+            if (ImGui::RadioButton("Files (MTP)", usb_mode == "mtp")) {
                 if (set_usb_mode("mtp")) {
                     usb_mode = "mtp";
                     usb_message = "MTP mode requested. Reconnect the USB cable if the host does not re-enumerate.";
@@ -554,7 +554,7 @@ int main(int argc, char* argv[]) {
                     usb_message = "Could not start the USB mode switch. See /tmp/usb-mode-change.log.";
                 }
             }
-            if (ImGui::RadioButton("USB Internet (NCM)", usb_network_selected) && usb_mode != "ncm") {
+            if (ImGui::RadioButton("USB Internet (NCM)", usb_network_selected)) {
                 if (set_usb_mode("ncm")) {
                     usb_mode = "ncm";
                     usb_message = "USB network mode requested. Share the PC's internet connection with the GA36 USB Ethernet adapter.";
@@ -562,7 +562,7 @@ int main(int argc, char* argv[]) {
                     usb_message = "Could not start the USB mode switch. See /tmp/usb-mode-change.log.";
                 }
             }
-            if (ImGui::RadioButton("Wi-Fi USB (Host)", usb_mode == "wifi") && usb_mode != "wifi") {
+            if (ImGui::RadioButton("Wi-Fi USB (Host)", usb_mode == "wifi")) {
                 if (set_usb_mode("wifi")) {
                     usb_mode = "wifi";
                     usb_message = "USB host mode requested. Connect a supported Wi-Fi adapter through an OTG adapter.";
@@ -570,7 +570,7 @@ int main(int argc, char* argv[]) {
                     usb_message = "Could not start the USB mode switch. See /tmp/usb-mode-change.log.";
                 }
             }
-            ImGui::TextWrapped("The OTG port has one role at a time: MTP, USB Ethernet, or USB host for a Wi-Fi adapter. A USB-A-to-USB-C data cable is required for PC connection; USB-C-to-USB-C may fail on this board.");
+            ImGui::TextWrapped("The OTG port has one role at a time: MTP, USB Ethernet, or USB host for a Wi-Fi adapter. Connect the Wi-Fi adapter before selecting Host mode. Tap the selected option again to retry.");
             if (!usb_message.empty()) ImGui::TextWrapped("%s", usb_message.c_str());
             if (usb_network_selected) {
                 ImGui::Text("SSH: root@192.168.36.1");

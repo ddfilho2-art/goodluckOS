@@ -22,7 +22,7 @@ The user also wants the system to retain normal file transfer (MTP) where hardwa
 - A separate `udhcpc` client script can acquire an address, route and DNS from a computer/phone sharing its internet connection while preserving the console's static `192.168.36.1` address.
 - The upstream System Settings UI already has a Files (MTP) / Network selector and displays the address assigned by the computer.
 - Upstream documents that MTP and NCM cannot run together on this A23/A33 OTG controller because the composite functions exceed the available IN endpoint budget.
-- The experimental Buildroot defconfig in `dev/mesa-softpipe` includes Dropbear and the MTP daemon, but does not currently enable a complete Wi-Fi client userspace stack such as `wpa_supplicant` and `iw`.
+- The feature branch Buildroot defconfig includes `wpa_supplicant`, `wpa_cli`, `iw`, wireless-regdb and chipset-specific firmware. The Wi-Fi password is provided by a user-created configuration file on the HOME partition, copied at runtime to a rootfs file with mode 0600.
 
 ## Kernel and Device Tree review (Panel 1 recovery branch)
 
@@ -37,7 +37,7 @@ The separate Panel 1 kernel build branch was inspected:
 - The A23 DTSI contains additional AXP223/VBUS details. Those A23-specific changes must not be copied into the user's A33 Gecko device tree without evidence.
 - Important source-tree mismatch: the release branch's checked-in `kernel/Dockerfile` still says Linux v7.2.9, while the approved recovery package downloads the separately built v7.3.8 artifact from run `49883971740`. The new feature branch must use the v7.3.8 kernel build source/workflow when creating any replacement kernel; it must not silently rebuild the older v7.2.9 Dockerfile.
 - The Linux 7.3.8 target enables the in-tree MT7601U, RTL8XXXU (including RTL8188EU-family devices), RT2800USB and ATH9K_HTC drivers. These symbols must survive final `olddefconfig` and compile before an artifact is released. `MT76x2U` was requested repeatedly but is removed by `olddefconfig` despite its documented prerequisites appearing enabled; it is excluded from this release, so MT7612U dongles are not supported.
-- RTL8188EU is not enabled by blindly setting the legacy `CONFIG_R8188EU` symbol: that staging driver was removed from modern kernels. The modern `rtl8xxxu` driver covers several 8188 variants, but availability in the pinned v7.3.8 source must be verified; if absent, evaluate a maintained backport rather than silently claiming support.
+- RTL8188EU support uses the in-tree `CONFIG_RTL8XXXU` driver in Linux v7.3.8, not the retired legacy `CONFIG_R8188EU` symbol. The rootfs includes the matching `rtlwifi/rtl8188eufw.bin` firmware. Physical adapter compatibility still needs testing by USB ID.
 
 This is evidence that the current Panel 1 kernel build intends to support dual-role USB and NCM gadget mode. It is not proof that the GA36-MB A33 Gecko board's OTG port enumerates correctly in host or device mode.
 
@@ -97,7 +97,7 @@ Diagnostic helpers: `GA36_NETWORK_DIAGNOSE.sh` (full read-only report) and `ga36
 
 ### Phase 4 — Network Manager UI
 
-Expose five choices: Files (MTP), USB Internet (NCM), USB Internet (ECM), USB Internet (RNDIS), and Wi-Fi USB (host). Keep NCM as the default and do not combine MTP with a network function. Add `lsusb`/USB-ID inventory so the user can identify the actual chipset. Show interface state, IP address, gateway and connection result. Provide connect/disconnect and a simple connectivity test. Avoid rescanning or blocking the launcher loop.
+Current Settings UI exposes three choices: Files (MTP), USB Internet (NCM), and Wi-Fi USB (Host). ECM and RNDIS remain available through `usb-mode.sh` for compatibility troubleshooting. Wi-Fi credentials are configured by editing `HOME/wifi/wpa_supplicant.conf` on a PC; the system starts `wpa_supplicant` and DHCP when Host mode is selected. A graphical SSID/password manager and live connection status remain future work.
 
 ### Phase 5 — Validation and release
 
@@ -111,13 +111,13 @@ Expose five choices: Files (MTP), USB Internet (NCM), USB Internet (ECM), USB In
 
 - [x] Inspect upstream USB NCM implementation.
 - [x] Confirm upstream MTP/NCM mode switching and DHCP client behavior.
-- [x] Inspect experimental Buildroot defconfig; Wi-Fi userspace packages are not enabled.
+- [x] Inspect experimental Buildroot defconfig and enable the Wi-Fi client userspace stack.
 - [x] Create isolated development branch.
 - [x] Add read-only network diagnostic helper.
 - [ ] Run diagnostic on the physical GA36-MB A33 Gecko.
 - [ ] Confirm Windows NCM enumeration and internet sharing.
 - [ ] Test RNDIS on Windows 10 and ECM on Linux; keep each as a selectable, mutually exclusive gadget mode.
-- [ ] Confirm USB host role and VBUS.
+- [ ] Confirm USB host role and VBUS with a physical USB Wi-Fi adapter.
 - [ ] Select and validate Wi-Fi adapter chipset(s).
 - [ ] Investigate why MT76x2U disappears from the Linux 7.3.8 Kconfig and add it only after a dedicated build validates it.
 - [ ] Physically test supported USB Wi-Fi chipset families, including RTL8188EU variants using the in-tree rtl8xxxu driver.
