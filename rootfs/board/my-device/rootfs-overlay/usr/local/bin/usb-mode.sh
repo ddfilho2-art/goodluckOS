@@ -18,7 +18,7 @@ case "$1" in
     get)         echo "$cur"; exit 0 ;;
     mtp|ncm|ecm|rndis) new=$1 ;;
     network) new=ncm ;;
-    *)           echo "usage: $0 get|mtp|network" >&2; exit 2 ;;
+    *)           echo "usage: $0 get|mtp|network|ncm|ecm|rndis" >&2; exit 2 ;;
 esac
 
 echo "$new" > "$MODE_FILE"
