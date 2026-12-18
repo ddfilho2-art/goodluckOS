@@ -83,6 +83,10 @@ RUN ./scripts/config --enable CONFIG_ARM_APPENDED_DTB && \
     ./scripts/config --enable CONFIG_USB_CONFIGFS_NCM && \
     ./scripts/config --enable CONFIG_USB_CONFIGFS_ECM && \
     ./scripts/config --enable CONFIG_USB_CONFIGFS_RNDIS && \
+    ./scripts/config --enable CONFIG_USB && \
+    ./scripts/config --enable CONFIG_NET && \
+    ./scripts/config --enable CONFIG_NETDEVICES && \
+    ./scripts/config --enable CONFIG_WIRELESS && \
     ./scripts/config --enable CONFIG_WLAN && \
     ./scripts/config --enable CONFIG_CFG80211 && \
     ./scripts/config --enable CONFIG_MAC80211 && \
@@ -147,7 +151,9 @@ RUN ./scripts/config --enable CONFIG_ARM_APPENDED_DTB && \
     ./scripts/config --enable CONFIG_NLS && \
     ./scripts/config --enable CONFIG_NLS_UTF8 && \
     ./scripts/config --set-str CONFIG_EXFAT_DEFAULT_IOCHARSET "utf8" && \
-    make olddefconfig
+    make olddefconfig && \
+    echo "=== Resolved prerequisites for MT76x2U ===" && \
+    grep -E '^(CONFIG_(NET|NETDEVICES|USB|WIRELESS|WLAN|WLAN_VENDOR_MEDIATEK|CFG80211|MAC80211|MT76x2U)=|# CONFIG_(NET|NETDEVICES|USB|WIRELESS|WLAN|WLAN_VENDOR_MEDIATEK|CFG80211|MAC80211|MT76x2U) is not set)' .config
 
 # Fixes to upstream drivers
 COPY patches/ /src/patches/
