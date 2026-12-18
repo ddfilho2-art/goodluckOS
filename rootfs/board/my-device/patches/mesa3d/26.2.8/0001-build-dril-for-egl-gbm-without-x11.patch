@@ -1,0 +1,25 @@
+From: GoodLuckOS build configuration
+Subject: [PATCH] gallium: build DRI loader shim for embedded EGL+GBM
+
+The DRI loader shim (dril) provides the per-driver entry points used by
+the EGL/GBM DRI loader. Embedded systems can use EGL+GBM with no X11
+platform and with GLX disabled; that combination previously skipped the
+dril target entirely, leaving libgallium installed but no libdril_dri.so
+or driver aliases in lib/dri.
+
+Build the shim whenever Gallium, EGL and GBM are enabled, without
+enabling GLX or introducing X11 dependencies.
+
+---
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -158,7 +158,10 @@
+   subdir('egl')
+ endif
+ if with_gallium
+-  if with_glx == 'dri' or with_platform_x11
++  # Embedded EGL/GBM users also need the DRI loader shim, even without X11.
++  if with_glx == 'dri' or with_platform_x11 or (with_egl and with_gbm)
+     subdir('gallium/targets/dril')
+   endif
+ endif

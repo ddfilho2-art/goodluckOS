@@ -14,6 +14,8 @@ ARCHIVE="$IMAGE_DIR/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz"
 fail() { echo "ERROR: $*" >&2; exit 1; }
 [ -d "$TARGET/usr/lib" ] || fail "Buildroot target library directory missing"
 [ -s "$TARGET/usr/lib/libgallium-$VERSION.so" ] || fail "Mesa Gallium library not found"
+DRI_DIR="$TARGET/usr/lib/dri"
+[ -s "$DRI_DIR/libdril_dri.so" ] || fail "Mesa DRI loader shim missing; EGL+GBM DRI shim patch was not applied"
 [ -s "$TARGET/usr/lib/gbm/dri_gbm.so" ] || fail "GBM backend dri_gbm.so not found"
 [ -x "$TARGET/usr/bin/egl-gles-probe" ] || fail "EGL/GLES probe not installed in target"
 [ -x "$TARGET/usr/bin/run-egl-probes.sh" ] || fail "EGL/GLES runner not installed in target"
@@ -56,17 +58,22 @@ done
 
 cp -a "$TARGET/usr/lib/gbm/dri_gbm.so" "$PAYLOAD/lib/gbm/"
 
-# Gallium builds all enabled DRI drivers into one versioned megadriver.
-# Verify a defined, globally exported driver entry point (including ELF symbol
-# version suffixes) before creating the loader aliases.
+# Mesa 26.2 uses libdril_dri.so as the DRI entry-point shim. The actual
+# Gallium drivers live in libgallium; driver-specific DRI names are aliases
+# to the shim, not to the Gallium library. Validate both exported entrypoints
+# and the symlink targets before copying the complete DRI loader set.
 mkdir -p "$PAYLOAD/lib/dri"
 for driver in lima swrast; do
-    bash "$SCRIPT_DIR/check-mesa-dri-symbol.sh" \
-        "$TARGET/usr/lib/libgallium-$VERSION.so" "$driver"
-    ln -sfn "../libgallium-$VERSION.so" "$PAYLOAD/lib/dri/${driver}_dri.so"
+    alias="$DRI_DIR/${driver}_dri.so"
+    [ -L "$alias" ] || fail "Mesa DRI alias missing: ${driver}_dri.so"
+    [ -e "$alias" ] || fail "Mesa DRI alias is broken: ${driver}_dri.so"
+    link_target=$(readlink "$alias")
+    [ "$link_target" = "libdril_dri.so" ] || \
+        fail "unexpected ${driver}_dri.so target: $link_target"
+    bash "$SCRIPT_DIR/check-mesa-dri-symbol.sh" "$DRI_DIR/libdril_dri.so" "$driver"
+    cp -a "$alias" "$PAYLOAD/lib/dri/"
 done
-[ -L "$PAYLOAD/lib/dri/lima_dri.so" ] || fail "Lima DRI alias was not created"
-[ -L "$PAYLOAD/lib/dri/swrast_dri.so" ] || fail "Softpipe DRI alias was not created"
+cp -a "$DRI_DIR/libdril_dri.so" "$PAYLOAD/lib/dri/"
 cp -a "$TARGET/usr/bin/egl-gles-probe" "$PAYLOAD/bin/"
 cp -a "$SOURCE_DIR/run-egl-probes.sh" "$PAYLOAD/bin/"
 cp -a "$SOURCE_DIR/gpu-probe.sh" "$PAYLOAD/bin/goodluckos-gpu-probe"
@@ -85,7 +92,7 @@ cat > "$BUNDLE/MANIFEST.txt" <<MANIFEST
 GoodLuckOS isolated Mesa graphics overlay
 Mesa: $VERSION
 Gallium drivers: Lima + Softpipe
-DRI aliases: lima_dri.so and swrast_dri.so -> ../libgallium-$VERSION.so (exports verified)
+DRI shim: libdril_dri.so; aliases lima_dri.so and swrast_dri.so -> libdril_dri.so (exports verified)
 Target: ARMv7 / Cortex-A7 / NEON / hard-float
 LLVM: disabled
 APIs built: EGL, OpenGL ES 1.x and 2.x (runtime capability is driver-specific)

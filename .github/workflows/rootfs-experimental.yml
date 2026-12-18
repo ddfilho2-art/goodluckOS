@@ -66,7 +66,9 @@ jobs:
           grep -q 'check-libretro-cores.sh' rootfs/package/libretro-cores/libretro-cores.mk
           grep -Fq 'check-mesa-dri-symbol.sh' rootfs/scripts/package-mesa-overlay.sh
           grep -Fq '__driDriverGetExtensions_' rootfs/scripts/check-mesa-dri-symbol.sh
-          grep -Fq 'ln -sfn "../libgallium-$VERSION.so"' rootfs/scripts/package-mesa-overlay.sh
+          grep -Fq 'libdril_dri.so' rootfs/scripts/package-mesa-overlay.sh
+          grep -Fq 'with_egl and with_gbm' rootfs/board/my-device/patches/mesa3d/26.2.8/0001-build-dril-for-egl-gbm-without-x11.patch
+          grep -Fq 'BR2_GLOBAL_PATCH_DIR=' rootfs/configs/goodluck_defconfig
 
       - name: Build rootfs, EGL/GLES probe and overlay package
         working-directory: rootfs
@@ -87,10 +89,11 @@ jobs:
           grep -qx './payload/usr/lib/libgbm.so.1.0.0' overlay-files.txt
           grep -qx './payload/usr/lib/libgallium-26.2.8.so' overlay-files.txt
           grep -qx './payload/usr/lib/gbm/dri_gbm.so' overlay-files.txt
+          grep -qx './payload/usr/lib/dri/libdril_dri.so' overlay-files.txt
           grep -qx './payload/usr/lib/dri/lima_dri.so' overlay-files.txt
           grep -qx './payload/usr/lib/dri/swrast_dri.so' overlay-files.txt
-          tar -tvzf "$archive" | grep -F 'lima_dri.so -> ../libgallium-26.2.8.so'
-          tar -tvzf "$archive" | grep -F 'swrast_dri.so -> ../libgallium-26.2.8.so'
+          tar -tvzf "$archive" | grep -F 'lima_dri.so -> libdril_dri.so'
+          tar -tvzf "$archive" | grep -F 'swrast_dri.so -> libdril_dri.so'
           grep -qx './payload/usr/bin/egl-gles-probe' overlay-files.txt
           grep -qx './MANIFEST.txt' overlay-files.txt
           grep -qx './SHA256SUMS' overlay-files.txt

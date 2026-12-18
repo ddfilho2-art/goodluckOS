@@ -10,7 +10,7 @@ case "$DRIVER" in
     lima|swrast) ;;
     *) echo "ERROR: unsupported Gallium DRI driver: $DRIVER" >&2; exit 2 ;;
 esac
-[ -s "$LIBRARY" ] || { echo "ERROR: Gallium library missing: $LIBRARY" >&2; exit 1; }
+[ -s "$LIBRARY" ] || { echo "ERROR: Mesa DRI shim/library missing: $LIBRARY" >&2; exit 1; }
 command -v "$READELF" >/dev/null 2>&1 || {
     echo "ERROR: readelf command not found: $READELF" >&2
     exit 1
@@ -32,7 +32,7 @@ if ! printf '%s\n' "$SYMBOL_TABLE" | awk -v wanted="$SYMBOL" '
     }
     END { exit !found }
 '; then
-    echo "ERROR: $LIBRARY does not define exported $SYMBOL" >&2
+    echo "ERROR: $LIBRARY does not define exported DRI entry point $SYMBOL" >&2
     echo "[diagnostic] related dynamic symbols:" >&2
     printf '%s\n' "$SYMBOL_TABLE" | awk '
         $NF ~ /^__driDriverGetExtensions_(lima|swrast)(@|$)/ { print "  " $0 }

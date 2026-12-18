@@ -14,8 +14,13 @@ fail() { echo "ERROR: $*" >&2; exit 1; }
 [ -s "$SCRIPT_DIR/MANIFEST.txt" ] || fail "MANIFEST.txt missing; package is incomplete"
 [ -s "$SCRIPT_DIR/SHA256SUMS" ] || fail "SHA256SUMS missing; refusing an unverifiable package"
 [ -s "$SCRIPT_DIR/payload/usr/lib/libgallium-26.2.8.so" ] || fail "Mesa Gallium library missing"
-[ -s "$SCRIPT_DIR/payload/usr/lib/dri/lima_dri.so" ] || fail "Lima DRI module missing from package"
-[ -s "$SCRIPT_DIR/payload/usr/lib/dri/swrast_dri.so" ] || fail "Softpipe DRI module missing from package"
+[ -s "$SCRIPT_DIR/payload/usr/lib/dri/libdril_dri.so" ] || fail "Mesa DRI loader shim missing from package"
+for driver in lima swrast; do
+    alias="$SCRIPT_DIR/payload/usr/lib/dri/${driver}_dri.so"
+    [ -L "$alias" ] || fail "DRI alias missing: ${driver}_dri.so"
+    [ -e "$alias" ] || fail "DRI alias is broken: ${driver}_dri.so"
+    [ "$(readlink "$alias")" = "libdril_dri.so" ] || fail "unexpected ${driver}_dri.so target"
+done
 [ -s "$SCRIPT_DIR/payload/usr/lib/gbm/dri_gbm.so" ] || fail "GBM DRI backend missing from package"
 case "$(uname -m)" in
     armv7l|armv7|armv8l) ;;
@@ -40,6 +45,7 @@ if command -v ldd >/dev/null 2>&1; then
         "$TMP/usr/lib/libGLESv2.so.2.0.0" \
         "$TMP/usr/lib/libgbm.so.1.0.0" \
         "$TMP/usr/lib/gbm/dri_gbm.so" \
+        "$TMP/usr/lib/dri/libdril_dri.so" \
         "$TMP/usr/lib/dri/lima_dri.so" \
         "$TMP/usr/lib/dri/swrast_dri.so"; do
         if ! LDD_OUTPUT=$(LD_LIBRARY_PATH="$TMP/usr/lib" ldd "$library" 2>&1); then
