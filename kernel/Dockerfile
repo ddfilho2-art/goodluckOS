@@ -92,6 +92,8 @@ RUN ./scripts/config --enable CONFIG_ARM_APPENDED_DTB && \
     ./scripts/config --enable CONFIG_MAC80211 && \
     ./scripts/config --enable CONFIG_LEDS_CLASS && \
     ./scripts/config --enable CONFIG_WLAN_VENDOR_REALTEK && \
+    ./scripts/config --enable CONFIG_WLAN_VENDOR_REALTEK && \
+    ./scripts/config --enable CONFIG_RTL8XXXU && \
     ./scripts/config --enable CONFIG_WLAN_VENDOR_MEDIATEK && \
     ./scripts/config --enable CONFIG_WLAN_VENDOR_RALINK && \
     ./scripts/config --enable CONFIG_WLAN_VENDOR_ATH && \
