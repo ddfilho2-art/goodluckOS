@@ -200,9 +200,41 @@ COPY dts/ arch/arm/boot/dts/allwinner/
 # COPY dts/sun8i-a23-ga36mb.dts arch/arm/boot/dts/allwinner/
 RUN echo 'dtb-$(CONFIG_MACH_SUN8I) += ga36mb-a23-panel1.dtb ga36mb-a23-panel2.dtb ga36mb-a33-panel1.dtb ga36mb-a33-panel2.dtb\n' >> arch/arm/boot/dts/allwinner/Makefile
 
+# This is the FINAL Kconfig pass. Apply all board-specific Kconfig edits first,
+# then re-enable network/USB support so the final olddefconfig and kernel_config.txt
+# cannot silently drop drivers after the panel/gamepad additions.
 RUN ./scripts/config --enable CONFIG_DRM_PANEL_JD9366 && \
     ./scripts/config --enable CONFIG_GA36MB_GAMEPAD && \
-    make olddefconfig
+    ./scripts/config --enable CONFIG_USB_SUPPORT && \
+    ./scripts/config --enable CONFIG_USB && \
+    ./scripts/config --enable CONFIG_NET && \
+    ./scripts/config --enable CONFIG_NETDEVICES && \
+    ./scripts/config --enable CONFIG_WIRELESS && \
+    ./scripts/config --enable CONFIG_WLAN && \
+    ./scripts/config --enable CONFIG_WLAN_VENDOR_MEDIATEK && \
+    ./scripts/config --enable CONFIG_WLAN_VENDOR_RALINK && \
+    ./scripts/config --enable CONFIG_WLAN_VENDOR_ATH && \
+    ./scripts/config --enable CONFIG_CFG80211 && \
+    ./scripts/config --enable CONFIG_MAC80211 && \
+    ./scripts/config --enable CONFIG_MT7601U && \
+    ./scripts/config --enable CONFIG_MT76x2U && \
+    ./scripts/config --enable CONFIG_RT2X00 && \
+    ./scripts/config --enable CONFIG_RT2800USB && \
+    ./scripts/config --enable CONFIG_ATH9K_HTC && \
+    ./scripts/config --enable CONFIG_USB_EHCI_HCD && \
+    ./scripts/config --enable CONFIG_USB_OHCI_HCD && \
+    ./scripts/config --enable CONFIG_USB_MUSB_HDRC && \
+    ./scripts/config --enable CONFIG_USB_MUSB_SUNXI && \
+    ./scripts/config --enable CONFIG_USB_MUSB_DUAL_ROLE && \
+    ./scripts/config --enable CONFIG_USB_CONFIGFS_NCM && \
+    ./scripts/config --enable CONFIG_USB_CONFIGFS_ECM && \
+    ./scripts/config --enable CONFIG_USB_CONFIGFS_RNDIS && \
+    make olddefconfig && \
+    echo "=== FINAL resolved USB/Wi-Fi Kconfig ===" && \
+    grep -E '^(CONFIG_(USB_SUPPORT|USB|NET|NETDEVICES|WIRELESS|WLAN|WLAN_VENDOR_MEDIATEK|CFG80211|MAC80211|MT7601U|MT76x2U|RT2X00|RT2800USB|ATH9K_HTC|USB_MUSB_DUAL_ROLE|USB_CONFIGFS_NCM|USB_CONFIGFS_ECM|USB_CONFIGFS_RNDIS)=|# CONFIG_(USB_SUPPORT|USB|NET|NETDEVICES|WIRELESS|WLAN|WLAN_VENDOR_MEDIATEK|CFG80211|MAC80211|MT7601U|MT76x2U|RT2X00|RT2800USB|ATH9K_HTC|USB_MUSB_DUAL_ROLE|USB_CONFIGFS_NCM|USB_CONFIGFS_ECM|USB_CONFIGFS_RNDIS) is not set)' .config && \
+    for symbol in CONFIG_USB CONFIG_NET CONFIG_NETDEVICES CONFIG_WIRELESS CONFIG_WLAN CONFIG_WLAN_VENDOR_MEDIATEK CONFIG_CFG80211 CONFIG_MAC80211 CONFIG_MT7601U CONFIG_MT76x2U CONFIG_RT2X00 CONFIG_RT2800USB CONFIG_ATH9K_HTC CONFIG_USB_MUSB_DUAL_ROLE CONFIG_USB_CONFIGFS_NCM CONFIG_USB_CONFIGFS_ECM CONFIG_USB_CONFIGFS_RNDIS; do \
+      grep -qx "${symbol}=y" .config || { echo "Required final kernel option ${symbol} is not y" >&2; exit 1; }; \
+    done
 
 RUN make -j$(nproc) zImage dtbs
 
