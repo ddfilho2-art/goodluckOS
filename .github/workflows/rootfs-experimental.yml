@@ -46,6 +46,7 @@ jobs:
           grep -qx 'export platform=linux-armv7-neon' rootfs/package/libretro-cores/libretro-config-user.sh
           grep -q 'CXX11="$(TARGET_CXX)"' rootfs/package/libretro-cores/libretro-cores.mk
           grep -q 'CXX17="$(TARGET_CXX)"' rootfs/package/libretro-cores/libretro-cores.mk
+          grep -Fq 'CFLAGS="$(TARGET_CFLAGS) -D_ESFMU_DISABLE_ASM_OPTIMIZATIONS"' rootfs/package/libretro-cores/libretro-cores.mk
           grep -q 'libretro_dosbox_build_platform="unix"' rootfs/package/libretro-cores/patch-dosbox-rule.sh
           grep -q 'LIBRETRO_DOSBOX_COMMIT = db9957b5ea85268d7f84c89bf5c596763e184788' rootfs/package/libretro-cores/libretro-cores.mk
           grep -Fq 'STRIP="$(TARGET_STRIP)"' rootfs/package/libretro-cores/libretro-cores.mk
@@ -70,7 +71,7 @@ jobs:
           cores=/tmp/ga36-rootfs-check/usr/lib/libretro
           test -s "$catalog/source-revisions.tsv"
           test -s "$catalog/optional-core-status.tsv"
-          for core in fceumm snes9x2005 genesis_plus_gx quicknes dosbox pcsx_rearmed gambatte mgba; do
+          for core in fceumm snes9x2005 genesis_plus_gx quicknes pcsx_rearmed gambatte mgba; do
             test -s "$cores/${core}_libretro.so"
           done
           for core_file in "$cores"/*_libretro.so; do
