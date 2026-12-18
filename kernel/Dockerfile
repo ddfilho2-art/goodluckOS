@@ -148,17 +148,23 @@ RUN ./scripts/config --enable CONFIG_ARM_APPENDED_DTB && \
     ./scripts/config --set-str CONFIG_EXFAT_DEFAULT_IOCHARSET "utf8" && \
     make olddefconfig
 
-# Build the vanilla kernel - Docker will cache this long step permanently
-RUN make -j$(nproc) zImage dtbs
-
 # Fixes to upstream drivers
 COPY patches/ /src/patches/
 RUN set -eu; \
+    found=0; \
     for patch in /src/patches/*.patch; do \
-        echo "Checking and applying ${patch}"; \
-        git apply --check "${patch}"; \
-        git apply "${patch}"; \
-    done
+        [ -f "$patch" ] || continue; \
+        found=1; \
+        echo "Validating patch syntax: $patch"; \
+        git apply --numstat "$patch" >/dev/null; \
+        echo "Checking patch context: $patch"; \
+        git apply --check "$patch"; \
+        git apply "$patch"; \
+    done; \
+    [ "$found" -eq 1 ]
+
+# Build the kernel only after all board patches pass syntax and context checks.
+RUN make -j$(nproc) zImage dtbs
 
 # Panel driver
 COPY drivers/jd9366-ga36mbv1-2.c drivers/gpu/drm/panel/jd9366-ga36mbv1-2.c
