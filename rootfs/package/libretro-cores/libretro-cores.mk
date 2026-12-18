@@ -16,7 +16,6 @@ LIBRETRO_MAJOR_CORES_LIST = \
 	snes9x2005 \
 	genesis_plus_gx \
 	quicknes \
-	dosbox \
 	pcsx_rearmed \
 	gambatte
 
@@ -42,6 +41,7 @@ LIBRETRO_OPTIONAL_CORES_LIST = \
 	fmsx \
 	vice_x64 \
 	cap32 \
+	dosbox \
 	dosbox_pure
 
 CMAKE_LIBRETRO_CORES_LIST = \
@@ -85,7 +85,7 @@ LIBRETRO_CORES_POST_EXTRACT_HOOKS += LIBRETRO_CORES_RUN_FETCH
 define LIBRETRO_CORES_BUILD_CMDS
 	cd $(@D) && \
 		CC="$(TARGET_CC)" CXX="$(TARGET_CXX)" CXX11="$(TARGET_CXX)" CXX17="$(TARGET_CXX)" \
-		STRIP="$(TARGET_STRIP)" \
+		STRIP="$(TARGET_CROSS)strip" \
 		AR="$(TARGET_AR)" CFLAGS="$(TARGET_CFLAGS)" CXXFLAGS="$(TARGET_CXXFLAGS) -D_ESFMU_DISABLE_ASM_OPTIMIZATIONS" \
 		LDFLAGS="$(TARGET_LDFLAGS)" MAKE="$(MAKE)" \
 		./libretro-build.sh $(LIBRETRO_MAJOR_CORES_LIST)
