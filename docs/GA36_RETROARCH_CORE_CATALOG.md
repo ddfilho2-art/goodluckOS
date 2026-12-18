@@ -332,3 +332,17 @@ Resultado: planejamento e branch isolada criados; nenhum core novo compilado/ins
 - A correção de permissões foi publicada no commit `0a3993b03676bd1f71b3d88861e5b8ade8ae783b`; a Actions **#94**, run ID `50331632605`, foi disparada para esse commit.
 - Na última consulta, preflight passou e Buildroot estava em execução; as etapas de normalização de permissões, validação do catálogo, checksum do overlay e upload ainda estavam pendentes.
 - Revisão estática adicional identificou um endurecimento desejável antes do pacote final: o manifesto dos opcionais atualmente classifica `BUILT` com base em ELF32/ARM, mas não confirma explicitamente hard-float. Os sete cores obrigatórios já passam pelo `TARGET_CROSS` readelf com verificação hard-float. A classificação dos opcionais será revista após a execução #94, sem cancelar o build em andamento.
+
+
+### Auditoria do artefato #94 e correção do manifesto — 2026-12-18
+
+- Actions #94 (run ID `50331632605`, commit `0a3993b03676bd1f71b3d88861e5b8ade8ae783b`) concluiu com sucesso em todas as etapas do workflow: Buildroot, Mesa overlay, validação do catálogo, checksums e upload.
+- Artefato baixado e inspecionado localmente: rootfs.tar (375.6 MB), overlay Mesa (4.9 MB), catálogos e configuração Buildroot.
+- Foram encontrados 31 arquivos `*_libretro.so` no rootfs: os sete cores-base, os 23 candidatos opcionais e PPSSPP (fornecido por pacote Buildroot separado).
+- Verificação individual de todos os 31 binários: ELF32, Machine ARM, hard-float ABI, ARMv7 e atributos NEON; todos passaram. Checksum SHA-256 do overlay Mesa também passou.
+- A auditoria encontrou uma falha de qualidade no manifesto: `optional-core-status.tsv` continha apenas o cabeçalho, apesar dos 23 binários opcionais estarem instalados. A validação CI anterior usava apenas `test -s`, que não detectava a ausência das linhas. O campo de revisão de `libretro-super` também estava vazio porque a receita tentava resolver o SHA via git metadata no diretório extraído.
+- Corrigida a receita para chamar `record-libretro-core-catalog.sh`, que grava o SHA pinado de libretro-super, coleta revisões de cada checkout, registra uma linha para cada um dos 23 opcionais e só marca `BUILT_ARMHF` após ELF32/ARM/hard-float/VFP-register ABI. Binários opcionais inválidos são removidos da distribuição.
+- Commit de correção: `47744265b3acd5b5beb80a4e023089897c88d884`. O push de gatilho gerou commit `fbf71bb583564c17d3fdc28b17f096be657fd8df`.
+- Actions #95 (run ID `50370477696`) foi cancelada pela atualização seguinte, antes do build. Actions #96 (run ID `50370511665`, commit `fbf71bb583564c17d3fdc28b17f096be657fd8df`) passou pelo preflight e estava em Buildroot na última consulta.
+- Não distribuir o artefato #94 como pacote final de catálogo: apesar dos 31 binários terem sido verificados individualmente, o manifesto opcional estava incompleto. Aguardando #96 para confirmar o manifesto corrigido e gerar pacote reversível dos cores.
+- O overlay Mesa #94 é íntegro e checksum correto; sua aprovação de build não substitui o teste runtime Lima/Softpipe no console.
