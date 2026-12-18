@@ -294,3 +294,14 @@ Resultado: planejamento e branch isolada criados; nenhum core novo compilado/ins
 - Nenhum pacote foi aprovado para instalação ainda. O próximo gate é a conclusão do rootfs, verificação dos sete cores base e validação do overlay/checksum.
 
 **Nota técnica:** a presença dos objetos Lima/Softpipe durante a compilação é evidência de build, mas não substitui o teste runtime EGL/GLES no dispositivo. A instalação física continua bloqueada até os testes de artefato e, posteriormente, o teste controlado no GA36.
+
+
+### Correção final de manifesto e nova tentativa — 2026-12-18 (10:50 BRT)
+
+- A Actions #92 (run ID 50308425002) foi cancelada pela política de concorrência após a correção de formatação do manifesto; o preflight havia passado e o Buildroot já estava em execução. Cancelamento não é falha de compilação.
+- Corrigida a formatação do MANIFEST.txt para que a descrição dos drivers Gallium seja uma linha real (sem sequência literal \\n) e para que a validação de workflow corresponda ao conteúdo gerado.
+- A Actions #93, run ID `50308642876`, commit `8027d2232cb1c89488ce11ca262ffb0ea66727ad`, passou pelo preflight e está executando Buildroot.
+- A execução #91 comprovou no log a compilação dos objetos Lima e Softpipe e a instalação de `libgallium-26.2.8.so`, EGL, GLES e GBM. Ela não gerou pacote por falha de validação incorreta dos stubs DRI GLX.
+- O script de build adiciona o binário EGL/GLES de diagnóstico ao rootfs, mas não executa o teste no hardware físico; a confirmação do renderer Mali400/Lima e do fallback Softpipe depende de teste no próprio GA36.
+- O log da #91 mostra que os seis cores de build Make (FCEUmm, Snes9x 2005, Genesis Plus GX, QuickNES, PCSX-ReARMed e Gambatte) e o mGBA separado foram processados; 23 candidatos opcionais foram submetidos à rotina de build. Ainda não foi possível aprovar qualquer core individual porque o job parou antes da etapa de extração/validação do rootfs e dos manifestos. Não interpretar o resumo de fetch como prova de compilação.
+- Estado atual: Actions #93 em andamento. Nenhum pacote de aplicação aprovado ou pronto para instalar.
