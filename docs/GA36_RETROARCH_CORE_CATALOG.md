@@ -305,3 +305,25 @@ Resultado: planejamento e branch isolada criados; nenhum core novo compilado/ins
 - O script de build adiciona o binário EGL/GLES de diagnóstico ao rootfs, mas não executa o teste no hardware físico; a confirmação do renderer Mali400/Lima e do fallback Softpipe depende de teste no próprio GA36.
 - O log da #91 mostra que os seis cores de build Make (FCEUmm, Snes9x 2005, Genesis Plus GX, QuickNES, PCSX-ReARMed e Gambatte) e o mGBA separado foram processados; 23 candidatos opcionais foram submetidos à rotina de build. Ainda não foi possível aprovar qualquer core individual porque o job parou antes da etapa de extração/validação do rootfs e dos manifestos. Não interpretar o resumo de fetch como prova de compilação.
 - Estado atual: Actions #93 em andamento. Nenhum pacote de aplicação aprovado ou pronto para instalar.
+
+
+### Diagnóstico da Actions #93 e correção de permissões — 2026-12-18 (12:52 BRT)
+
+**Resultado confirmado da Actions #93** — run ID `50308642876`, commit `8027d2232cb1c89488ce11ca262ffb0ea66727ad`:
+- Preflight passou.
+- Buildroot terminou com sucesso e gerou `rootfs.tar`.
+- O empacotador Mesa terminou com sucesso e gerou `goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz`.
+- A falha ocorreu na etapa posterior `Verify ARMv7 Libretro catalog in rootfs`, ao tentar criar `rootfs/out/images/core-catalog`: `mkdir: Permission denied`.
+- Causa-raiz: o build executa dentro do container Docker como root e grava `rootfs/out/images` no workspace montado com proprietário root. A etapa seguinte roda diretamente no runner GitHub, sem privilégios, e não consegue criar a pasta do manifesto. Portanto, esta falha não foi de compilação de cores, Mesa ou Buildroot; foi de propriedade/permissão do diretório compartilhado entre container e runner.
+- O log confirma que a etapa de build reportou rootfs e overlay criados. Entretanto, como a validação dos cores parou na criação da pasta, ainda não há evidência suficiente para aprovar os sete cores obrigatórios ou os opcionais individualmente.
+
+**Correção aplicada**
+- Commit `0a3993b03676bd1f71b3d88861e5b8ade8ae783b`: incluída uma etapa entre o build e a validação para devolver a propriedade do diretório `rootfs/out/images` ao UID/GID do runner usando `sudo chown`.
+- A etapa verifica a existência e a permissão de escrita antes de prosseguir. Não muda permissões do rootfs instalado nem arquivos do console; atua somente no workspace temporário da CI.
+- A solução preserva o build container como root (necessário para Buildroot/instalação), em vez de tentar executar toda a compilação com usuário não privilegiado.
+- Referência técnica: documentação do GitHub sobre diretórios compartilhados em Actions e relatos do runner sobre arquivos gerados por containers com proprietário diferente; ver também https://docs.github.com/en/actions/reference/runners/github-hosted-runners e https://github.com/actions/runner/issues/2278.
+
+**Próximo gate**
+- Acompanhar a nova Actions disparada pelo commit acima.
+- Exigir aprovação da verificação dos sete cores base, validar ELF32/ARM e ABI, revisar `source-revisions.tsv`, `optional-core-status.tsv` e `installed-cores.txt`, depois validar checksum e conteúdo do overlay.
+- Não montar nem instalar pacote até todos esses gates passarem. Nenhuma alteração foi feita no microSD original e nenhum teste físico foi solicitado nesta etapa.
