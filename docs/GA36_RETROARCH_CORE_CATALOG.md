@@ -249,3 +249,17 @@ Resultado: planejamento e branch isolada criados; nenhum core novo compilado/ins
 - A linha gráfica permanece em branch separada; a execução gráfica #83 (run ID 50195010261) ainda estava em andamento na consulta de 08:20 BRT.
 
 **Estado atual:** não há pacote de aplicação aprovado. A nova compilação precisa terminar e os manifestos/ELFs devem ser inspecionados antes de criar qualquer instalador. Nenhuma instrução de gravação no microSD deve ser executada até essa aprovação.
+
+
+### Ajuste do preflight — 2026-12-18 (08:22 BRT)
+
+- A Actions #89 (run ID 50284301438) parou antes do Buildroot: o preflight exigia localizar LIBM=-lm diretamente no Makefile, mas a correção foi transferida para o script patch-dosbox-rule.sh. A compilação não chegou a começar; isso foi uma falha da verificação do workflow, não do toolchain.
+- Corrigido o preflight para procurar a regra no script correto.
+- A auditoria também mostrou que a macro ESFMU precisava alcançar o lote opcional, porque DOSBox agora está isolado nele. CFLAGS e CXXFLAGS foram alinhados no lote opcional.
+- O cross-strip foi padronizado como $(TARGET_CROSS)strip nos dois lotes para evitar chamar o strip x86 do host.
+- O patch-dosbox-rule.sh agora aplica e valida também a regra LIBM=-lm do Snes9x 2010, com comportamento idempotente e detecção de duplicidade.
+- Commits: 970ae83c3885e04491626b26d872bcd7691b2cf4 (script), d2866b4ece2ba183a21e5a0f9fe3de06bd1ecf34 (receita) e a722cad04e98f835f9bcf7ced7f7fc3c23323ff2 (preflight).
+- Nova Actions #90, run ID 50284573208, commit d2866b4...: queued na última consulta. A validação estática deve ser conferida antes de considerar iniciado o build.
+- A linha gráfica continua em execução separada: Actions run ID 50283825199, branch feature/gpu-profile-overlay, sem conclusão na última consulta.
+
+**Estado:** ainda não há artefato aprovado. Aguardando Actions #90 e a execução gráfica; sem instalação física até a validação completa.
