@@ -61,6 +61,9 @@ jobs:
           fi
           grep -q 'prepare-dosbox-source.sh' rootfs/package/libretro-cores/libretro-cores.mk
           grep -q 'check-libretro-cores.sh' rootfs/package/libretro-cores/libretro-cores.mk
+          grep -Fq 'readelf' rootfs/scripts/package-mesa-overlay.sh
+          grep -Fq '__driDriverGetExtensions_${driver}' rootfs/scripts/package-mesa-overlay.sh
+          grep -Fq 'ln -sfn "../libgallium-$VERSION.so"' rootfs/scripts/package-mesa-overlay.sh
 
       - name: Build rootfs, EGL/GLES probe and overlay package
         working-directory: rootfs
@@ -83,6 +86,8 @@ jobs:
           grep -qx './payload/usr/lib/gbm/dri_gbm.so' overlay-files.txt
           grep -qx './payload/usr/lib/dri/lima_dri.so' overlay-files.txt
           grep -qx './payload/usr/lib/dri/swrast_dri.so' overlay-files.txt
+          tar -tvzf "$archive" | grep -F 'lima_dri.so -> ../libgallium-26.2.8.so'
+          tar -tvzf "$archive" | grep -F 'swrast_dri.so -> ../libgallium-26.2.8.so'
           grep -qx './payload/usr/bin/egl-gles-probe' overlay-files.txt
           grep -qx './MANIFEST.txt' overlay-files.txt
           grep -qx './SHA256SUMS' overlay-files.txt
