@@ -19,6 +19,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     unzip \
     rsync \
     bc \
+    python3 \
+    pkg-config \
+    bsdextrautils \
     && rm -rf /var/lib/apt/lists/*
 # Create external.desc
 RUN echo "name: GOODLUCKOS\n\

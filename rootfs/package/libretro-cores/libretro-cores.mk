@@ -24,7 +24,6 @@ LIBRETRO_OPTIONAL_CORES_LIST = \
 	nestopia \
 	snes9x2005_plus \
 	snes9x2010 \
-	picodrive \
 	blastem \
 	sameboy \
 	gearboy \
@@ -61,25 +60,32 @@ LIBRETRO_REQUIRED_CORES = \
 define LIBRETRO_CORES_RUN_FETCH
 	cp $(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/libretro-cores/libretro-config-user.sh $(@D)/libretro-config-user.sh
 	test -f $(@D)/rules.d/core-rules.sh
-	grep -q '^libretro_dosbox_makefile="Makefile.libretro"$$' $(@D)/rules.d/core-rules.sh || { echo "ERROR: upstream DOSBox rule changed; review the required makefile override" >&2; exit 1; }
+	grep -Fqx 'libretro_dosbox_makefile="Makefile.libretro"' $(@D)/rules.d/core-rules.sh || { echo "ERROR: upstream DOSBox rule changed; review the required makefile override" >&2; exit 1; }
 	awk -v original='libretro_dosbox_makefile="Makefile.libretro"' \
 		-v subdir='libretro_dosbox_build_subdir="libretro"' \
 		-v makefile='libretro_dosbox_build_makefile="Makefile"' \
 		-v platform='libretro_dosbox_build_platform="unix"' \
-		'$$0 == original { print subdir; print makefile; print platform; found=1; next } { print } END { if (!found) exit 1 }' \
+		-v submodules='libretro_dosbox_git_submodules="yes"' \
+		-v snesargs='libretro_snes9x2010_build_args="LIBM=-lm"' \
+		'$0 == original { print subdir; print makefile; print platform; print submodules; print snesargs; found=1; next } { print } END { if (!found) exit 1 }' \
 		$(@D)/rules.d/core-rules.sh > $(@D)/rules.d/core-rules.sh.tmp
 	mv $(@D)/rules.d/core-rules.sh.tmp $(@D)/rules.d/core-rules.sh
-	grep -q '^libretro_dosbox_build_makefile="Makefile"$$' $(@D)/rules.d/core-rules.sh
-	grep -q '^libretro_dosbox_build_platform="unix"$$' $(@D)/rules.d/core-rules.sh
+	grep -Fqx 'libretro_dosbox_build_makefile="Makefile"' $(@D)/rules.d/core-rules.sh
+	grep -Fqx 'libretro_dosbox_build_platform="unix"' $(@D)/rules.d/core-rules.sh
+	grep -Fqx 'libretro_dosbox_git_submodules="yes"' $(@D)/rules.d/core-rules.sh
+	grep -Fqx 'libretro_snes9x2010_build_args="LIBM=-lm"' $(@D)/rules.d/core-rules.sh
 	cd $(@D) && ./libretro-fetch.sh $(LIBRETRO_MAJOR_CORES_LIST)
 	cd $(@D) && ./libretro-fetch.sh $(LIBRETRO_OPTIONAL_CORES_LIST)
 	cd $(@D) && ./libretro-fetch.sh $(CMAKE_LIBRETRO_CORES_LIST)
+	# DOSBox needs libretro-common; verify the submodule before starting its compile.
+	test -s $(@D)/libretro-dosbox/libretro/libretro-common/include/libretro.h
 endef
 LIBRETRO_CORES_POST_EXTRACT_HOOKS += LIBRETRO_CORES_RUN_FETCH
 
 define LIBRETRO_CORES_BUILD_CMDS
 	cd $(@D) && \
 		CC="$(TARGET_CC)" CXX="$(TARGET_CXX)" CXX11="$(TARGET_CXX)" CXX17="$(TARGET_CXX)" \
+		STRIP="$(TARGET_STRIP)" \
 		AR="$(TARGET_AR)" CFLAGS="$(TARGET_CFLAGS)" CXXFLAGS="$(TARGET_CXXFLAGS)" \
 		LDFLAGS="$(TARGET_LDFLAGS)" MAKE="$(MAKE)" \
 		./libretro-build.sh $(LIBRETRO_MAJOR_CORES_LIST)
@@ -87,6 +93,7 @@ define LIBRETRO_CORES_BUILD_CMDS
 	# Optional cores do not block the baseline. Missing outputs are recorded.
 	cd $(@D) && \
 		CC="$(TARGET_CC)" CXX="$(TARGET_CXX)" CXX11="$(TARGET_CXX)" CXX17="$(TARGET_CXX)" \
+		STRIP="$(TARGET_STRIP)" \
 		AR="$(TARGET_AR)" CFLAGS="$(TARGET_CFLAGS)" CXXFLAGS="$(TARGET_CXXFLAGS)" \
 		LDFLAGS="$(TARGET_LDFLAGS)" MAKE="$(MAKE)" \
 		./libretro-build.sh $(LIBRETRO_OPTIONAL_CORES_LIST) || true
@@ -126,10 +133,13 @@ define LIBRETRO_CORES_BUILD_CMDS
 	printf 'core_id\tbuild_status\tartifact\n' > "$$status"; \
 	for core in $(LIBRETRO_OPTIONAL_CORES_LIST); do \
 		artifact="$(@D)/dist/unix/$$core"_libretro.so; \
-		if [ -s "$$artifact" ]; then \
-			printf '%s\tBUILT\t%s\n' "$$core" "$$core"_libretro.so >> "$$status"; \
+		if [ -s "$artifact" ] && readelf -h "$artifact" | grep -q 'Class:.*ELF32' && readelf -h "$artifact" | grep -q 'Machine:.*ARM'; then \
+			printf '%s\tBUILT\t%s\n' "$core" "$core"_libretro.so >> "$status"; \
+		elif [ -s "$artifact" ]; then \
+			rm -f "$artifact"; \
+			printf '%s\tINVALID_ELF_REMOVED\t-\n' "$core" >> "$status"; \
 		else \
-			printf '%s\tNOT_EMITTED\t-\n' "$$core" >> "$$status"; \
+			printf '%s\tNOT_EMITTED\t-\n' "$core" >> "$status"; \
 		fi; \
 	done
 endef

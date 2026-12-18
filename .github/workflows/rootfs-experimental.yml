@@ -44,11 +44,17 @@ jobs:
           grep -q 'CXX11="$(TARGET_CXX)"' rootfs/package/libretro-cores/libretro-cores.mk
           grep -q 'CXX17="$(TARGET_CXX)"' rootfs/package/libretro-cores/libretro-cores.mk
           grep -q 'libretro_dosbox_build_platform="unix"' rootfs/package/libretro-cores/libretro-cores.mk
+          grep -Fq 'STRIP="$(TARGET_STRIP)"' rootfs/package/libretro-cores/libretro-cores.mk
+          grep -Fq 'LIBM=-lm' rootfs/package/libretro-cores/libretro-cores.mk
+          grep -Fq 'libretro_dosbox_git_submodules' rootfs/package/libretro-cores/libretro-cores.mk
+          grep -q 'python3' rootfs/Dockerfile
+          grep -q 'pkg-config' rootfs/Dockerfile
+          grep -q 'bsdextrautils' rootfs/Dockerfile
 
       - name: Build rootfs, EGL/GLES probe and overlay package
         working-directory: rootfs
         run: |
-          docker compose run --build --rm goodluck-builder bash -lc "/src/scripts/configure.sh && /src/scripts/build.sh"
+          docker compose run --build --rm goodluck-builder bash -lc "command -v python3 && command -v pkg-config && command -v hexdump && /src/scripts/configure.sh && /src/scripts/build.sh"
 
       - name: Verify ARMv7 Libretro catalog in rootfs
         run: |

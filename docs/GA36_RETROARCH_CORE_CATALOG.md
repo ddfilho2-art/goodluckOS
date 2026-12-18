@@ -145,3 +145,28 @@ Resultado: planejamento e branch isolada criados; nenhum core novo compilado/ins
 - A alteração removeu `docs/**` do filtro de caminhos do workflow para que atualizar o diário não dispare outra compilação nem cancele builds.
 - A branch gráfica `feature/gpu-profile-overlay` e sua Actions #56 permanecem separadas.
 - Upload para a Biblioteca ChatGPT foi tentado, mas o serviço recusou por limite temporário de uploads (orientação de tentar novamente em 7 horas). O documento mestre ainda precisa ser enviado para `/GA36_RETROARCH_CORE_CATALOG.md`; até lá, este espelho GitHub e a cópia local são as cópias persistentes disponíveis.
+
+
+## Diário de execução — correções após Actions #61 (2026-12-17)
+
+### Causas confirmadas
+
+1. DOSBox não compilou: `libretro/libretro-common` está declarado como submódulo no repositório `dosbox-libretro`, mas a regra do libretro-super não o inicializava. O erro foi `fatal error: libretro.h: No such file or directory`.
+2. Snes9x 2010 falhou no link com `undefined reference to ceilf`; a Makefile do core aceita `LIBM`, porém a regra não passava `-lm`.
+3. PicoDrive falhou por incompatibilidade real entre `RFILE *` e `FILE *` no caminho VFS/stdio. Removido temporariamente da primeira rodada; não será mascarado com supressão de warning.
+4. BlastEm precisa de `python3` e `pkg-config`; SameBoy precisa de `hexdump`. Essas ferramentas estavam ausentes na imagem Docker.
+5. DOSBox Pure gerou um ELF ARM, mas o `strip` usado era o executável host x86. A receita agora passa `TARGET_STRIP`.
+
+### Revisão aplicada nesta correção
+
+- A regra DOSBox ativa submódulos e verifica a presença de `libretro.h` antes do build.
+- A regra Snes9x 2010 recebe `LIBM=-lm`.
+- PicoDrive é adiado até corrigir o caminho VFS de forma compatível.
+- A imagem de build instala `python3`, `pkg-config` e `bsdextrautils`.
+- Os dois lotes de cores recebem `STRIP=$(TARGET_STRIP)`.
+- Manifesto opcional marca como instalado apenas ELF32/ARM; saída inválida é removida.
+- Verificações frágeis com regex/âncora `$` foram substituídas por `grep -Fqx`.
+
+**Situação:** correção de código preparada; aguardando nova Actions. Nenhum artefato desta execução foi aprovado para instalação.
+
+**Próxima etapa:** acompanhar a nova execução, revisar todos os logs de cores obrigatórios e opcionais, conferir manifestos e ELF, corrigir o que restar.
