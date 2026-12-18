@@ -49,8 +49,8 @@ jobs:
           grep -Fq 'CFLAGS="$(TARGET_CFLAGS) -D_ESFMU_DISABLE_ASM_OPTIMIZATIONS"' rootfs/package/libretro-cores/libretro-cores.mk
           grep -q 'libretro_dosbox_build_platform="unix"' rootfs/package/libretro-cores/patch-dosbox-rule.sh
           grep -q 'LIBRETRO_DOSBOX_COMMIT = db9957b5ea85268d7f84c89bf5c596763e184788' rootfs/package/libretro-cores/libretro-cores.mk
-          grep -Fq 'STRIP="$(TARGET_STRIP)"' rootfs/package/libretro-cores/libretro-cores.mk
-          grep -Fq 'LIBM=-lm' rootfs/package/libretro-cores/libretro-cores.mk
+          grep -Fq 'STRIP="$(TARGET_CROSS)strip"' rootfs/package/libretro-cores/libretro-cores.mk
+          grep -Fq 'LIBM=-lm' rootfs/package/libretro-cores/patch-dosbox-rule.sh
           grep -Fq 'libretro/libretro-common' rootfs/package/libretro-cores/prepare-dosbox-source.sh
           grep -Fq 'check-libretro-cores.sh' rootfs/package/libretro-cores/libretro-cores.mk
           grep -q 'python3' rootfs/Dockerfile
