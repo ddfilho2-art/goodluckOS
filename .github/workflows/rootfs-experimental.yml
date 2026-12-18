@@ -34,6 +34,9 @@ jobs:
         run: |
           set -euo pipefail
           bash -n rootfs/scripts/package-mesa-overlay.sh
+          bash -n rootfs/scripts/check-mesa-dri-symbol.sh
+          bash -n rootfs/scripts/tests/test-check-mesa-dri-symbol.sh
+          bash rootfs/scripts/tests/test-check-mesa-dri-symbol.sh
           sh -n rootfs/board/my-device/install-mesa-overlay.sh
           sh -n rootfs/board/my-device/uninstall-mesa-overlay.sh
           sh -n rootfs/board/my-device/run-egl-probes.sh
@@ -61,8 +64,8 @@ jobs:
           fi
           grep -q 'prepare-dosbox-source.sh' rootfs/package/libretro-cores/libretro-cores.mk
           grep -q 'check-libretro-cores.sh' rootfs/package/libretro-cores/libretro-cores.mk
-          grep -Fq 'readelf' rootfs/scripts/package-mesa-overlay.sh
-          grep -Fq '__driDriverGetExtensions_${driver}' rootfs/scripts/package-mesa-overlay.sh
+          grep -Fq 'check-mesa-dri-symbol.sh' rootfs/scripts/package-mesa-overlay.sh
+          grep -Fq '__driDriverGetExtensions_' rootfs/scripts/check-mesa-dri-symbol.sh
           grep -Fq 'ln -sfn "../libgallium-$VERSION.so"' rootfs/scripts/package-mesa-overlay.sh
 
       - name: Build rootfs, EGL/GLES probe and overlay package

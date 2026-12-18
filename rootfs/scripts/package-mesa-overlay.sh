@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 TARGET=${1:-/src/out/target}
 IMAGE_DIR=${2:-/src/out/images}
 SOURCE_DIR=/src/board/my-device
@@ -55,18 +56,13 @@ done
 
 cp -a "$TARGET/usr/lib/gbm/dri_gbm.so" "$PAYLOAD/lib/gbm/"
 
-# Mesa builds the Gallium drivers into one megadriver. The DRI loader
-# expects driver-specific aliases in lib/dri; Buildroot's install step in
-# this configuration installs libgallium but omits the aliases.
-# Verify the real driver entry points before creating relative aliases.
+# Gallium builds all enabled DRI drivers into one versioned megadriver.
+# Verify a defined, globally exported driver entry point (including ELF symbol
+# version suffixes) before creating the loader aliases.
 mkdir -p "$PAYLOAD/lib/dri"
-READELF=${READELF:-readelf}
-command -v "$READELF" >/dev/null 2>&1 || fail "readelf is required to validate Gallium DRI exports"
 for driver in lima swrast; do
-    if ! "$READELF" --dyn-syms --wide "$TARGET/usr/lib/libgallium-$VERSION.so" |
-        grep -Eq "__driDriverGetExtensions_${driver}([[:space:]]|$)"; then
-        fail "Gallium megadriver does not export __driDriverGetExtensions_${driver}"
-    fi
+    bash "$SCRIPT_DIR/check-mesa-dri-symbol.sh" \
+        "$TARGET/usr/lib/libgallium-$VERSION.so" "$driver"
     ln -sfn "../libgallium-$VERSION.so" "$PAYLOAD/lib/dri/${driver}_dri.so"
 done
 [ -L "$PAYLOAD/lib/dri/lima_dri.so" ] || fail "Lima DRI alias was not created"
