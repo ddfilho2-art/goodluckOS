@@ -153,7 +153,12 @@ RUN make -j$(nproc) zImage dtbs
 
 # Fixes to upstream drivers
 COPY patches/ /src/patches/
-RUN git apply /src/patches/*.patch
+RUN set -eu; \
+    for patch in /src/patches/*.patch; do \
+        echo "Checking and applying ${patch}"; \
+        git apply --check "${patch}"; \
+        git apply "${patch}"; \
+    done
 
 # Panel driver
 COPY drivers/jd9366-ga36mbv1-2.c drivers/gpu/drm/panel/jd9366-ga36mbv1-2.c
