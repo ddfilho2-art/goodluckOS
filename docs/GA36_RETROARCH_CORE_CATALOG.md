@@ -263,3 +263,11 @@ Resultado: planejamento e branch isolada criados; nenhum core novo compilado/ins
 - A linha gráfica continua em execução separada: Actions run ID 50283825199, branch feature/gpu-profile-overlay, sem conclusão na última consulta.
 
 **Estado:** ainda não há artefato aprovado. Aguardando Actions #90 e a execução gráfica; sem instalação física até a validação completa.
+
+
+### Confirmação da nova rodada — 2026-12-18 (08:23 BRT)
+
+- A Actions #90 (run ID 50284573208) foi cancelada quando a atualização do workflow disparou a execução final da mesma branch; não chegou à compilação.
+- A Actions #91 (run ID 50284580667), commit a722cad04e98f835f9bcf7ced7f7fc3c23323ff2, passou por todas as verificações estáticas, incluindo os três scripts auxiliares, a regra LIBM do Snes9x 2010, a macro ESFMU em C, o cross-strip e as ferramentas host. A etapa Buildroot está em andamento.
+- O build gráfico isolado (run ID 50283825199, commit 55ad68bdca6a01d910d94711b274620bd5540cfe) também passou pelo preflight e continua na etapa de Buildroot.
+- Ainda não existem manifestos ou artefatos finais dessas duas execuções. O pacote de aplicação permanece bloqueado até a conclusão do rootfs, verificação ELF e checksum do overlay.
