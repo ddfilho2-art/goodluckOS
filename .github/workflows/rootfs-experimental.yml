@@ -52,12 +52,14 @@ jobs:
           test -x rootfs/out/target/usr/sbin/wpa_cli
           test -x rootfs/out/target/usr/sbin/iw
           test -s rootfs/out/target/lib/firmware/mediatek/mt7601u.bin
+          test -s rootfs/out/target/lib/firmware/rtlwifi/rtl8188eufw.bin
           test -s rootfs/out/target/lib/firmware/ath9k_htc/htc_9271-1.4.0.fw
           test -s rootfs/out/target/lib/firmware/rt2870.bin
           grep -qx 'BR2_PACKAGE_IW=y' rootfs/out/.config
           grep -qx 'BR2_PACKAGE_WPA_SUPPLICANT=y' rootfs/out/.config
           grep -qx 'BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y' rootfs/out/.config
           grep -qx 'BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT7601U=y' rootfs/out/.config
+          grep -qx 'BR2_PACKAGE_LINUX_FIRMWARE_RTL_81XX=y' rootfs/out/.config
           grep -qx 'BR2_PACKAGE_LINUX_FIRMWARE_ATHEROS_9271=y' rootfs/out/.config
           grep -qx 'BR2_PACKAGE_LINUX_FIRMWARE_RALINK_RT2XX=y' rootfs/out/.config
 
