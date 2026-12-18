@@ -170,3 +170,14 @@ Resultado: planejamento e branch isolada criados; nenhum core novo compilado/ins
 **Situação:** correção de código preparada; aguardando nova Actions. Nenhum artefato desta execução foi aprovado para instalação.
 
 **Próxima etapa:** acompanhar a nova execução, revisar todos os logs de cores obrigatórios e opcionais, conferir manifestos e ELF, corrigir o que restar.
+
+
+### Execução após correções — 2026-12-18
+
+- Publicado commit `7260273a46efca023745c47bec7d6812c8284660` (`fix: resolve ARMv7 core build failures and harden validation`).
+- GitHub Actions **#84**, run ID `50197171588`, foi iniciada na branch `feature/libretro-core-catalog` com esse commit.
+- A etapa de validação estática passou: scripts de overlay, alvo `linux-armv7-neon`, propagação de `TARGET_STRIP`, presença da correção `LIBM=-lm`, inicialização de submódulo DOSBox e ferramentas host.
+- Na última consulta, a etapa de Buildroot ainda estava `in_progress`; logs da etapa em andamento ainda não estavam disponíveis para leitura. Nenhum artefato foi aprovado até o fechamento da execução.
+- A branch separada `feature/gpu-profile-overlay` também tem Actions **#83** (run ID `50195010261`) em andamento, commit `3e25c1c6062bf2046bc8f1eb8537a5a0357f9fa2`. Ela já contém preparação isolada do DOSBox com commit/submódulo pinados; não foi modificada nesta correção.
+
+**Estado atualizado:** correções publicadas; preflight aprovado; compilação completa pendente; validação dos artefatos e testes físicos ainda não realizados.
