@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pin DOSBox-X libretro source and initialize the exact libretro-common submodule.
+# Pin DOSBox-X libretro source, initialize its submodule, and validate the ARM fallback.
 # Usage: prepare-dosbox-source.sh <dosbox-source-directory> <commit-sha>
 set -eu
 
@@ -51,8 +51,34 @@ actual_submodule=$(git -C "$CORE_DIR/libretro/libretro-common" rev-parse HEAD 2>
     fail "libretro-common commit mismatch: expected $expected_submodule, got $actual_submodule"
 
 HEADER="$CORE_DIR/libretro/libretro-common/include/libretro.h"
-[ -s "$HEADER" ] || fail "required header not found after submodule initialization: $HEADER"
+[ -s "$HEADER" ] || fail "required libretro.h not found after submodule initialization"
+
+# esfm.c is a C source file in SOURCES_C, and Makefile compiles %.c through CC/CFLAGS.
+MAKEFILE_COMMON="$CORE_DIR/libretro/Makefile.common"
+MAKEFILE="$CORE_DIR/libretro/Makefile"
+ESFM_SOURCE="$CORE_DIR/src/hardware/esfmu/esfm.c"
+[ -s "$MAKEFILE_COMMON" ] || fail "libretro/Makefile.common is missing"
+[ -s "$MAKEFILE" ] || fail "libretro/Makefile is missing"
+[ -s "$ESFM_SOURCE" ] || fail "ESFM source file is missing"
+
+if ! awk '
+    /^SOURCES_C :=/ { in_c = 1; next }
+    in_c && /src\/hardware\/esfmu\/esfm\.c/ { found = 1 }
+    in_c && $0 !~ /\\$/ { in_c = 0 }
+    END { exit(found ? 0 : 1) }
+' "$MAKEFILE_COMMON"; then
+    fail "esfm.c is not listed in the SOURCES_C list"
+fi
+
+grep -Fq '%.o: %.c' "$MAKEFILE" ||
+    fail "DOSBox Makefile has no C source compilation rule"
+grep -Fq '$(CC) $(CFLAGS) -c -o $@ $<' "$MAKEFILE" ||
+    fail "DOSBox C source rule does not compile with CC/CFLAGS"
+grep -Fq '#elif defined(__GNUC__) && defined(__arm__) && !defined(_ESFMU_DISABLE_ASM_OPTIMIZATIONS)' "$ESFM_SOURCE" ||
+    fail "the ARM inline-assembly guard expected by this build is missing"
+grep -Fq 'wave_out = ESFM_envelope_wavegen(waveform, phase, eg_output);' "$ESFM_SOURCE" ||
+    fail "the scalar ESFM reference implementation is missing"
 
 echo "DOSBox source pinned: $actual_commit"
 echo "libretro-common submodule pinned: $actual_submodule"
-echo "PASS: libretro.h is present and matches the DOSBox gitlink"
+echo "PASS: libretro.h present; esfm.c is C; ARM ESFM fallback is available through CFLAGS"

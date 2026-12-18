@@ -30,7 +30,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Validate overlay scripts, DOSBox source preparation, ARMv7 libretro ABI and GPU configuration
+      - name: Validate overlay scripts, DOSBox C source flags, ARMv7 libretro ABI and GPU configuration
         run: |
           set -euo pipefail
           bash -n rootfs/scripts/package-mesa-overlay.sh
@@ -54,6 +54,11 @@ jobs:
           grep -qx 'export platform=linux-armv7-neon' rootfs/package/libretro-cores/libretro-config-user.sh
           grep -q 'CXX11="$(TARGET_CXX)"' rootfs/package/libretro-cores/libretro-cores.mk
           grep -q 'CXX17="$(TARGET_CXX)"' rootfs/package/libretro-cores/libretro-cores.mk
+          grep -Fq 'CFLAGS="$(TARGET_CFLAGS) -D_ESFMU_DISABLE_ASM_OPTIMIZATIONS"' rootfs/package/libretro-cores/libretro-cores.mk
+          if grep -Fq 'CXXFLAGS="$(TARGET_CXXFLAGS) -D_ESFMU_DISABLE_ASM_OPTIMIZATIONS"' rootfs/package/libretro-cores/libretro-cores.mk; then
+            echo "ERROR: ESFM fallback define is in CXXFLAGS; esfm.c is a C source." >&2
+            exit 1
+          fi
           grep -q 'prepare-dosbox-source.sh' rootfs/package/libretro-cores/libretro-cores.mk
           grep -q 'check-libretro-cores.sh' rootfs/package/libretro-cores/libretro-cores.mk
 

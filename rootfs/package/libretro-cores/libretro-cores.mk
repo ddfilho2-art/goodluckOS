@@ -54,8 +54,11 @@ define LIBRETRO_CORES_BUILD_CMDS
 		CXX11="$(TARGET_CXX)" \
 		CXX17="$(TARGET_CXX)" \
 		AR="$(TARGET_AR)" \
-		CFLAGS="$(TARGET_CFLAGS)" \
-		CXXFLAGS="$(TARGET_CXXFLAGS) -D_ESFMU_DISABLE_ASM_OPTIMIZATIONS" \
+		# DOSBox-X lists esfm.c under SOURCES_C, whose Makefile rule uses CC/CFLAGS.
+		# This define selects the existing scalar C fallback on ARMv7; the ESFM
+		# synthesis routine remains enabled (only its incompatible inline asm is bypassed).
+		CFLAGS="$(TARGET_CFLAGS) -D_ESFMU_DISABLE_ASM_OPTIMIZATIONS" \
+		CXXFLAGS="$(TARGET_CXXFLAGS)" \
 		LDFLAGS="$(TARGET_LDFLAGS)" \
 		MAKE="$(MAKE)" \
 		./libretro-build.sh $(LIBRETRO_MAJOR_CORES_LIST)

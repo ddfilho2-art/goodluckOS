@@ -1,5 +1,5 @@
 #!/bin/sh
-# End-to-end fixture for the DOSBox source/submodule preparation helper.
+# End-to-end fixture for DOSBox source, submodule, and CFLAGS/ESFM fallback checks.
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -16,7 +16,6 @@ command -v git >/dev/null 2>&1 || fail "git is required for this test"
 [ -f "$PREPARE" ] || fail "preparation helper missing"
 sh -n "$PREPARE"
 
-
 # Create a local libretro-common remote with the exact header DOSBox needs.
 git init --bare "$TMP_ROOT/libretro-common.git" >/dev/null
 git clone "$TMP_ROOT/libretro-common.git" "$TMP_ROOT/libretro-common" >/dev/null 2>&1
@@ -28,15 +27,35 @@ git -C "$TMP_ROOT/libretro-common" add include/libretro.h
 git -C "$TMP_ROOT/libretro-common" commit -m "fixture libretro header" >/dev/null
 git -C "$TMP_ROOT/libretro-common" push origin HEAD:master >/dev/null
 
-# Create a DOSBox parent repository containing a gitlink to that submodule.
+# Create a DOSBox parent repository containing the submodule and exact compile structure.
 git init "$TMP_ROOT/dosbox-source" >/dev/null
 git -C "$TMP_ROOT/dosbox-source" config user.name "GoodLuckOS CI Test"
 git -C "$TMP_ROOT/dosbox-source" config user.email "ci@example.invalid"
-mkdir -p "$TMP_ROOT/dosbox-source/libretro"
+mkdir -p "$TMP_ROOT/dosbox-source/libretro" "$TMP_ROOT/dosbox-source/src/hardware/esfmu"
 git -C "$TMP_ROOT/dosbox-source" -c protocol.file.allow=always submodule add \
     "$TMP_ROOT/libretro-common.git" libretro/libretro-common >/dev/null 2>&1
+
+cat > "$TMP_ROOT/dosbox-source/libretro/Makefile.common" <<'MAKEFILE_COMMON'
+SOURCES_C := \
+    $(CORE_DIR)/src/hardware/esfmu/esfm.c \
+    $(CORE_DIR)/src/hardware/esfmu/esfm_registers.c
+MAKEFILE_COMMON
+
+cat > "$TMP_ROOT/dosbox-source/libretro/Makefile" <<'MAKEFILE'
+%.o: %.c
+	$(CC) $(CFLAGS) -c -o $@ $<
+MAKEFILE
+
+cat > "$TMP_ROOT/dosbox-source/src/hardware/esfmu/esfm.c" <<'ESFM'
+#if defined(__GNUC__) && defined(__arm__) && !defined(_ESFMU_DISABLE_ASM_OPTIMIZATIONS)
+    asm("arm-only-optimized-esfm");
+#else
+    wave_out = ESFM_envelope_wavegen(waveform, phase, eg_output);
+#endif
+ESFM
+
 printf '%s\n' 'fixture DOSBox source' > "$TMP_ROOT/dosbox-source/README.md"
-git -C "$TMP_ROOT/dosbox-source" add .gitmodules README.md libretro/libretro-common
+git -C "$TMP_ROOT/dosbox-source" add .
 git -C "$TMP_ROOT/dosbox-source" commit -m "fixture DOSBox source" >/dev/null
 PINNED=$(git -C "$TMP_ROOT/dosbox-source" rev-parse HEAD)
 
@@ -54,4 +73,4 @@ sh "$PREPARE" "$TMP_ROOT/clone" "$PINNED"
 [ "$(git -C "$TMP_ROOT/clone" rev-parse HEAD)" = "$PINNED" ] ||
     fail "DOSBox parent commit changed unexpectedly"
 
-echo "PASS: missing libretro submodule restored, gitlink pinned, repeated run safe"
+echo "PASS: missing submodule restored, source type/flag path validated, repeated run safe"
