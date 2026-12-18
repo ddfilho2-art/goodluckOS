@@ -220,3 +220,32 @@ Resultado: planejamento e branch isolada criados; nenhum core novo compilado/ins
 - Actions #86, run ID `50283821040`, estava em execução para o commit imediatamente anterior `d475d287...`; o push subsequente acionou a política de concorrência por branch e pode cancelar essa execução. A #88 é a execução que deve ser avaliada para o estado mais recente.
 
 **Próxima verificação obrigatória:** confirmar que o rootfs termina, inspecionar `optional-core-status.tsv`, `source-revisions.tsv` e `installed-cores.txt`, validar todos os arquivos `.so` como ELF32/ARM, e somente então montar o pacote. DOSBox continua explicitamente em avaliação até compilar e passar a validação ELF.
+
+
+### Correções adicionais e nova compilação — 2026-12-18 (08:20 BRT)
+
+**Auditoria dos logs originais**
+
+- Actions #56 (run ID 50099701634) falhou na extração por uma linha grep com aspas abertas no comando shell gerado pela receita. A branch gráfica recebeu posteriormente uma correção separada por script de patch; a execução #56 não representa o estado atual dessa branch.
+- Actions #61 (run ID 50115020461) passou pela validação estática e compilou mGBA, mas a compilação do DOSBox não produziu o artefato exigido. O log identifica fatal error: libretro.h: No such file or directory em src/gui/midi_retro.h; o teste anterior de existência do header não garantia que o submódulo estava no commit esperado nem que o processo de build o encontraria corretamente.
+- A mesma execução registrou falhas no grupo opcional: Snes9x 2010 (ceilf sem -lm), PicoDrive (RFILE * / FILE * incompatíveis), BlastEm (ferramenta Python), SameBoy (hexdump) e DOSBox Pure (tentativa de usar strip host x86). Essas falhas precisam aparecer individualmente no manifesto, sem impedir a geração do sistema-base.
+- A falha #56 é de shell/extração; a falha #61 é de fonte/submódulo e/ou compilação do core. Não são o mesmo defeito.
+
+**Revisão de robustez aplicada na branch feature/libretro-core-catalog**
+
+- Substituído o patch DOSBox inline na receita Make por patch-dosbox-rule.sh, com verificação idempotente, contagem exata das linhas esperadas e bash -n do arquivo alterado. Isso evita expansão de $0 pelo Make e erros de quoting.
+- Adicionado prepare-dosbox-source.sh: fixa o repositório DOSBox no commit db9957b5ea85268d7f84c89bf5c596763e184788, sincroniza/inicializa os submódulos e compara o SHA do submódulo com o gitlink gravado no commit. A presença do cabeçalho é verificada somente depois dessas validações.
+- Adicionado check-libretro-cores.sh, que verifica cada core obrigatório com o readelf do toolchain-alvo: arquivo não vazio, ELF32, arquitetura ARM e ABI hard-float.
+- DOSBox foi movido para o grupo opcional nesta revisão, para que uma falha específica do emulador não bloqueie o rootfs completo. Ele permanece candidato a instalação, mas só será marcado como disponível se gerar um ELF válido. O conjunto-base obrigatório passa a ter sete cores: FCEUmm, Snes9x 2005, Genesis Plus GX, QuickNES, PCSX-ReARMed, Gambatte e mGBA.
+- A macro -D_ESFMU_DISABLE_ASM_OPTIMIZATIONS agora é aplicada tanto a CFLAGS quanto a CXXFLAGS, pois o arquivo que apresentou restrições de registradores é C (esfm.c), não apenas C++.
+- O workflow passou a validar a sintaxe dos três scripts auxiliares e a conferir a presença da macro C antes do build completo.
+
+**Nova compilação em andamento**
+
+- Commit de correção da receita: 37ce790cc8734e3463b82382a4896f2465c20b1b.
+- Commit de validação do workflow: b3a22c2da3634305da634de82f57fe23a24a350d.
+- Actions #89, run ID 50284301438, branch feature/libretro-core-catalog, commit b3a22c2...: em andamento na última consulta.
+- A execução #88 (run ID 50284062468) e os builds intermediários foram cancelados pela política de concorrência quando as correções seguintes foram publicadas. Não são falhas de compilação.
+- A linha gráfica permanece em branch separada; a execução gráfica #83 (run ID 50195010261) ainda estava em andamento na consulta de 08:20 BRT.
+
+**Estado atual:** não há pacote de aplicação aprovado. A nova compilação precisa terminar e os manifestos/ELFs devem ser inspecionados antes de criar qualquer instalador. Nenhuma instrução de gravação no microSD deve ser executada até essa aprovação.
