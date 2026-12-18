@@ -21,6 +21,7 @@ LIBRETRO_MAJOR_CORES_LIST = \
 	gambatte
 
 LIBRETRO_OPTIONAL_CORES_LIST = \
+	dosbox \
 	nestopia \
 	snes9x2005_plus \
 	snes9x2010 \
@@ -42,7 +43,6 @@ LIBRETRO_OPTIONAL_CORES_LIST = \
 	fmsx \
 	vice_x64 \
 	cap32 \
-	dosbox \
 	dosbox_pure
 
 CMAKE_LIBRETRO_CORES_LIST = \
@@ -53,7 +53,6 @@ LIBRETRO_REQUIRED_CORES = \
 	snes9x2005 \
 	genesis_plus_gx \
 	quicknes \
-	dosbox \
 	pcsx_rearmed \
 	gambatte \
 	mgba
@@ -72,7 +71,7 @@ define LIBRETRO_CORES_BUILD_CMDS
 	cd $(@D) && \
 		CC="$(TARGET_CC)" CXX="$(TARGET_CXX)" CXX11="$(TARGET_CXX)" CXX17="$(TARGET_CXX)" \
 		STRIP="$(TARGET_CROSS)strip" \
-		AR="$(TARGET_AR)" CFLAGS="$(TARGET_CFLAGS)" CXXFLAGS="$(TARGET_CXXFLAGS) -D_ESFMU_DISABLE_ASM_OPTIMIZATIONS" \
+		AR="$(TARGET_AR)" CFLAGS="$(TARGET_CFLAGS) -D_ESFMU_DISABLE_ASM_OPTIMIZATIONS" CXXFLAGS="$(TARGET_CXXFLAGS) -D_ESFMU_DISABLE_ASM_OPTIMIZATIONS" \
 		LDFLAGS="$(TARGET_LDFLAGS)" MAKE="$(MAKE)" \
 		./libretro-build.sh $(LIBRETRO_MAJOR_CORES_LIST)
 
@@ -130,7 +129,6 @@ define LIBRETRO_CORES_INSTALL_TARGET_CMDS
 	$(INSTALL) -m 0755 $(@D)/dist/unix/snes9x2005_libretro.so $(TARGET_DIR)/usr/lib/libretro/
 	$(INSTALL) -m 0755 $(@D)/dist/unix/genesis_plus_gx_libretro.so $(TARGET_DIR)/usr/lib/libretro/
 	$(INSTALL) -m 0755 $(@D)/dist/unix/quicknes_libretro.so $(TARGET_DIR)/usr/lib/libretro/
-	$(INSTALL) -m 0755 $(@D)/dist/unix/dosbox_libretro.so $(TARGET_DIR)/usr/lib/libretro/
 	$(INSTALL) -m 0755 $(@D)/dist/unix/pcsx_rearmed_libretro.so $(TARGET_DIR)/usr/lib/libretro/
 	$(INSTALL) -m 0755 $(@D)/dist/unix/gambatte_libretro.so $(TARGET_DIR)/usr/lib/libretro/
 	$(INSTALL) -m 0755 $(@D)/dist/unix/mgba_libretro.so $(TARGET_DIR)/usr/lib/libretro/
