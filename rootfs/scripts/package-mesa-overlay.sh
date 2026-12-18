@@ -79,8 +79,8 @@ chmod 0755 "$PAYLOAD/bin/egl-gles-probe" "$PAYLOAD/bin/run-egl-probes.sh" \
 cat > "$BUNDLE/MANIFEST.txt" <<MANIFEST
 GoodLuckOS isolated Mesa graphics overlay
 Mesa: $VERSION
-Gallium drivers: Lima + Softpipe
-Gallium drivers: Lima + Softpipe linked into libgallium-$VERSION.so\nDRI stub modules: optional; GLX is disabled for this EGL+GBM build
+Gallium drivers: Lima + Softpipe linked into libgallium-$VERSION.so
+DRI stub modules: optional; GLX is disabled for this EGL+GBM build
 Target: ARMv7 / Cortex-A7 / NEON / hard-float
 LLVM: disabled
 APIs built: EGL, OpenGL ES 1.x and 2.x (runtime capability is driver-specific)
