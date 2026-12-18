@@ -71,7 +71,12 @@ define LIBRETRO_CORES_BUILD_CMDS
 			-DCMAKE_BUILD_TYPE=Release \
 			-DBUILD_LIBRETRO=ON \
 			-DBUILD_SDL=OFF \
-			-BUILD_QT=OFF
+			-DBUILD_QT=OFF \
+			-DUSE_FFMPEG=OFF \
+			-DUSE_SQLITE3=OFF \
+			-DUSE_MINIZIP=OFF \
+			-DUSE_EDITLINE=OFF \
+			-DUSE_DISCORD_RPC=OFF
 	$(MAKE) -C $(@D)/libretro-mgba/build mgba_libretro
 
 	mkdir -p $(@D)/dist/unix
