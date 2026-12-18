@@ -5,6 +5,7 @@
 ################################################################################
 
 LIBRETRO_CORES_VERSION = 93f0b2ea66d1a1ea335c18d6009245958cc3e4a0
+LIBRETRO_DOSBOX_COMMIT = db9957b5ea85268d7f84c89bf5c596763e184788
 LIBRETRO_CORES_SITE = https://github.com/libretro/libretro-super.git
 LIBRETRO_CORES_SITE_METHOD = git
 LIBRETRO_CORES_LICENSE = Various (GPL-2.0+, MIT, Non-Commercial)
@@ -59,26 +60,11 @@ LIBRETRO_REQUIRED_CORES = \
 
 define LIBRETRO_CORES_RUN_FETCH
 	cp $(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/libretro-cores/libretro-config-user.sh $(@D)/libretro-config-user.sh
-	test -f $(@D)/rules.d/core-rules.sh
-	grep -Fqx 'libretro_dosbox_makefile="Makefile.libretro"' $(@D)/rules.d/core-rules.sh || { echo "ERROR: upstream DOSBox rule changed; review the required makefile override" >&2; exit 1; }
-	awk -v original='libretro_dosbox_makefile="Makefile.libretro"' \
-		-v subdir='libretro_dosbox_build_subdir="libretro"' \
-		-v makefile='libretro_dosbox_build_makefile="Makefile"' \
-		-v platform='libretro_dosbox_build_platform="unix"' \
-		-v submodules='libretro_dosbox_git_submodules="yes"' \
-		-v snesargs='libretro_snes9x2010_build_args="LIBM=-lm"' \
-		'$0 == original { print subdir; print makefile; print platform; print submodules; print snesargs; found=1; next } { print } END { if (!found) exit 1 }' \
-		$(@D)/rules.d/core-rules.sh > $(@D)/rules.d/core-rules.sh.tmp
-	mv $(@D)/rules.d/core-rules.sh.tmp $(@D)/rules.d/core-rules.sh
-	grep -Fqx 'libretro_dosbox_build_makefile="Makefile"' $(@D)/rules.d/core-rules.sh
-	grep -Fqx 'libretro_dosbox_build_platform="unix"' $(@D)/rules.d/core-rules.sh
-	grep -Fqx 'libretro_dosbox_git_submodules="yes"' $(@D)/rules.d/core-rules.sh
-	grep -Fqx 'libretro_snes9x2010_build_args="LIBM=-lm"' $(@D)/rules.d/core-rules.sh
+	sh "$(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/libretro-cores/patch-dosbox-rule.sh" "$(@D)"
 	cd $(@D) && ./libretro-fetch.sh $(LIBRETRO_MAJOR_CORES_LIST)
 	cd $(@D) && ./libretro-fetch.sh $(LIBRETRO_OPTIONAL_CORES_LIST)
 	cd $(@D) && ./libretro-fetch.sh $(CMAKE_LIBRETRO_CORES_LIST)
-	# DOSBox needs libretro-common; verify the submodule before starting its compile.
-	test -s $(@D)/libretro-dosbox/libretro/libretro-common/include/libretro.h
+	sh "$(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/libretro-cores/prepare-dosbox-source.sh" "$(@D)/libretro-dosbox" "$(LIBRETRO_DOSBOX_COMMIT)"
 endef
 LIBRETRO_CORES_POST_EXTRACT_HOOKS += LIBRETRO_CORES_RUN_FETCH
 
@@ -112,13 +98,7 @@ define LIBRETRO_CORES_BUILD_CMDS
 	mkdir -p $(@D)/dist/unix
 	cp $(@D)/libretro-mgba/build/mgba_libretro.so $(@D)/dist/unix/mgba_libretro.so
 
-	@set -eu; for core in $(LIBRETRO_REQUIRED_CORES); do \
-		artifact="$(@D)/dist/unix/$$core"_libretro.so; \
-		if [ ! -s "$$artifact" ]; then \
-			echo "ERROR: required libretro core artifact missing or empty: $$artifact" >&2; \
-			exit 1; \
-		fi; \
-	done
+	sh "$(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/libretro-cores/check-libretro-cores.sh" "$(@D)/dist/unix" "$(TARGET_CROSS)readelf" $(LIBRETRO_REQUIRED_CORES)
 
 	@set -eu; \
 	manifest="$(@D)/source-revisions.tsv"; \
