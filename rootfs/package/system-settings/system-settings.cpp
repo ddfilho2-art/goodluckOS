@@ -243,7 +243,10 @@ void set_brightness(int brightness) {
 bool get_usb_network() {
     std::ifstream file("/etc/player-flags/usb-mode");
     std::string mode;
-    return std::getline(file, mode) && mode == "network";
+    if (!std::getline(file, mode)) return false;
+    // usb-mode.sh normalizes the legacy "network" alias to the stored "ncm".
+    // Treat every gadget Ethernet protocol as network mode when reopening Settings.
+    return mode == "network" || mode == "ncm" || mode == "ecm" || mode == "rndis";
 }
 bool set_usb_network(bool network) {
     const char* mode = network ? "network" : "mtp";
