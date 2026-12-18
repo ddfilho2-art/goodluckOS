@@ -240,16 +240,18 @@ void set_brightness(int brightness) {
 }
 
 // The USB data port: HOME over MTP, or a network adapter for SSH and the PC's shared internet (usb-mode.sh)
-bool get_usb_network() {
+std::string get_usb_mode() {
     std::ifstream file("/etc/player-flags/usb-mode");
     std::string mode;
-    if (!std::getline(file, mode)) return false;
-    // usb-mode.sh normalizes the legacy "network" alias to the stored "ncm".
-    // Treat every gadget Ethernet protocol as network mode when reopening Settings.
-    return mode == "network" || mode == "ncm" || mode == "ecm" || mode == "rndis";
+    if (!std::getline(file, mode)) return "mtp";
+    if (mode == "network") return "ncm";
+    if (mode == "mtp" || mode == "ncm" || mode == "ecm" ||
+        mode == "rndis" || mode == "wifi") return mode;
+    return "mtp";
 }
-bool set_usb_network(bool network) {
-    const char* mode = network ? "network" : "mtp";
+bool set_usb_mode(const std::string& mode) {
+    if (mode != "mtp" && mode != "ncm" && mode != "ecm" &&
+        mode != "rndis" && mode != "wifi") return false;
     std::string command = std::string("doas /usr/local/bin/usb-mode.sh ") + mode +
                           " >/tmp/usb-mode-change.log 2>&1 &";
     return system(command.c_str()) == 0;
@@ -402,7 +404,7 @@ int main(int argc, char* argv[]) {
     }
 
     // Settings Values
-    bool usb_network = get_usb_network();
+    std::string usb_mode = get_usb_mode();
     std::string usb_message;
     int display_brightness = get_brightness();
     int current_volume = get_alsa_volume();
@@ -543,26 +545,34 @@ int main(int argc, char* argv[]) {
             }
 
             section_headear("USB");
-            if (ImGui::RadioButton("Files (MTP)", !usb_network) && usb_network) {
-                if (set_usb_network(false)) {
-                    usb_network = false;
-                    usb_message = "Switch to MTP requested. Reconnect the USB cable if the host does not re-enumerate.";
+            bool usb_network_selected = (usb_mode == "ncm" || usb_mode == "ecm" || usb_mode == "rndis");
+            if (ImGui::RadioButton("Files (MTP)", usb_mode == "mtp") && usb_mode != "mtp") {
+                if (set_usb_mode("mtp")) {
+                    usb_mode = "mtp";
+                    usb_message = "MTP mode requested. Reconnect the USB cable if the host does not re-enumerate.";
                 } else {
                     usb_message = "Could not start the USB mode switch. See /tmp/usb-mode-change.log.";
                 }
             }
-            ImGui::SameLine();
-            if (ImGui::RadioButton("Network", usb_network) && !usb_network) {
-                if (set_usb_network(true)) {
-                    usb_network = true;
-                    usb_message = "Switch to USB Network requested. The PC should detect a USB Ethernet adapter.";
+            if (ImGui::RadioButton("USB Internet (NCM)", usb_network_selected) && usb_mode != "ncm") {
+                if (set_usb_mode("ncm")) {
+                    usb_mode = "ncm";
+                    usb_message = "USB network mode requested. Share the PC's internet connection with the GA36 USB Ethernet adapter.";
                 } else {
                     usb_message = "Could not start the USB mode switch. See /tmp/usb-mode-change.log.";
                 }
             }
-            ImGui::TextWrapped("GA36-MB V1.2: use a USB-A-to-USB-C data cable. USB-C-to-USB-C may fail on this board. MTP and Network are mutually exclusive.");
+            if (ImGui::RadioButton("Wi-Fi USB (Host)", usb_mode == "wifi") && usb_mode != "wifi") {
+                if (set_usb_mode("wifi")) {
+                    usb_mode = "wifi";
+                    usb_message = "USB host mode requested. Connect a supported Wi-Fi adapter through an OTG adapter.";
+                } else {
+                    usb_message = "Could not start the USB mode switch. See /tmp/usb-mode-change.log.";
+                }
+            }
+            ImGui::TextWrapped("The OTG port has one role at a time: MTP, USB Ethernet, or USB host for a Wi-Fi adapter. A USB-A-to-USB-C data cable is required for PC connection; USB-C-to-USB-C may fail on this board.");
             if (!usb_message.empty()) ImGui::TextWrapped("%s", usb_message.c_str());
-            if (usb_network) {
+            if (usb_network_selected) {
                 ImGui::Text("SSH: root@192.168.36.1");
                 std::string address = get_usb_address();
                 if (address.empty()) {
@@ -570,6 +580,9 @@ int main(int argc, char* argv[]) {
                 } else {
                     ImGui::Text("Internet: %s", address.c_str());
                 }
+            } else if (usb_mode == "wifi") {
+                ImGui::TextWrapped("Wi-Fi auto-connect file: /home/player/wifi/wpa_supplicant.conf");
+                ImGui::TextWrapped("Create this file on the HOME partition on your PC; see the Wi-Fi instructions in HOME/wifi.");
             }
 
             if (ImGui::Button("Hardware Information")) {

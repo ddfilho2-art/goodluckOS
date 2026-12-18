@@ -1,0 +1,11 @@
+# Copy this file to: wifi/wpa_supplicant.conf
+# Replace the SSID and password below with your own Wi-Fi details.
+# This file is stored in plain text on the HOME partition.
+country=BR
+ctrl_interface=DIR=/var/run/wpa_supplicant GROUP=0
+update_config=1
+
+network={
+    ssid="NOME_DA_REDE"
+    psk="SENHA_DA_REDE"
+}

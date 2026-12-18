@@ -53,7 +53,7 @@ The OTG port is a single dual-role port, so the initial design uses mutually exc
 
 - **Files (MTP):** USB device/gadget mode, FunctionFS MTP.
 - **Internet by USB cable:** USB device/gadget mode with selectable CDC NCM, CDC ECM or RNDIS. NCM is the initial default; RNDIS is available for Windows compatibility; ECM is available for Linux hosts. Only one network function is bound at a time. The PC-to-console internet-sharing path uses a DHCP client on `usb0`.
-- **Wi-Fi USB adapter:** USB host mode; the OTG port powers/enumerates a supported Wi-Fi adapter.
+- **Wi-Fi USB adapter:** USB host mode; the OTG port powers/enumerates a supported Wi-Fi adapter. System Settings now has a dedicated Wi-Fi USB (Host) choice. A `wpa_supplicant.conf` file on HOME supplies the SSID/password; the boot helper launches `wpa_supplicant` and DHCP automatically.
 
 Do not promise simultaneous Wi-Fi-host and USB-gadget operation on the same physical OTG port. Do not remove serial console support without a tested fallback.
 
@@ -121,5 +121,6 @@ Expose five choices: Files (MTP), USB Internet (NCM), USB Internet (ECM), USB In
 - [ ] Select and validate Wi-Fi adapter chipset(s).
 - [ ] Investigate why MT76x2U disappears from the Linux 7.3.8 Kconfig and add it only after a dedicated build validates it.
 - [ ] Physically test supported USB Wi-Fi chipset families, including RTL8188EU variants using the in-tree rtl8xxxu driver.
-- [ ] Add Wi-Fi packages, drivers and firmware.
-- [ ] Implement/test integrated Network Manager UI.
+- [x] Add Wi-Fi packages, drivers, firmware, and a HOME-based WPA configuration template.
+- [x] Add Wi-Fi USB host-mode selection and automatic wpa_supplicant/DHCP startup.
+- [ ] Implement a graphical SSID/password manager; the current method uses a configuration file on HOME.

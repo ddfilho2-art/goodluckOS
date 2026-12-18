@@ -9,7 +9,7 @@ LOG=/tmp/usb-gadget.log
 MODE=$(cat /etc/player-flags/usb-mode 2>/dev/null)
 case "$MODE" in
     network) MODE=ncm ;; # backward compatibility with older settings
-    mtp|ncm|ecm|rndis) ;;
+    mtp|ncm|ecm|rndis|wifi) ;;
     *) MODE=mtp ;;
 esac
 
@@ -64,6 +64,14 @@ remove_mode_functions() {
 
 case "$1" in
   start)
+    if [ "$MODE" = wifi ]; then
+        echo "USB OTG host mode selected; USB gadget disabled for Wi-Fi adapter." >> "$LOG"
+        if [ -s /usr/local/bin/ga36-wifi-connect.sh ]; then
+            ( /bin/sh /usr/local/bin/ga36-wifi-connect.sh start ) >> "$LOG" 2>&1 &
+        fi
+        exit 0
+    fi
+
     echo "Starting USB Gadget (serial + $MODE)..."
 
     mount -t configfs none /sys/kernel/config 2>/dev/null
@@ -172,6 +180,9 @@ case "$1" in
     fi
     ;;
   stop)
+    if [ -s /usr/local/bin/ga36-wifi-connect.sh ]; then
+        /bin/sh /usr/local/bin/ga36-wifi-connect.sh stop >> "$LOG" 2>&1
+    fi
     echo "Stopping USB Gadget..."
 
     # With no USB cable the unbind hung on some units, which hung every shutdown and reboot

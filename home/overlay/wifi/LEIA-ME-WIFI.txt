@@ -1,0 +1,20 @@
+CONFIGURAR WI-FI USB — GA36 / GoodLuckOS
+
+1. Na partição HOME, abra a pasta wifi.
+2. Faça uma cópia de wpa_supplicant.conf.example.
+3. Renomeie a cópia para wpa_supplicant.conf.
+4. Abra o arquivo com um editor de texto e substitua NOME_DA_REDE e SENHA_DA_REDE.
+5. Salve o arquivo como texto UTF-8, sem acrescentar .txt ao nome.
+6. Ejete o cartão com segurança e coloque-o no console.
+7. Em Configurações > USB, selecione Wi-Fi USB (Host).
+8. Conecte o adaptador Wi-Fi à porta OTG usando um adaptador OTG apropriado.
+
+O console tentará carregar o driver, conectar à rede e obter um endereço IP automaticamente.
+A lista de chipsets depende do driver e firmware disponíveis no sistema. A compatibilidade física
+do adaptador ainda precisa ser confirmada no console.
+
+IMPORTANTE: a senha fica em texto simples no cartão HOME. Proteja o cartão e não compartilhe
+o arquivo wpa_supplicant.conf. O modo Wi-Fi USB usa a porta OTG como HOST e desativa MTP
+e Ethernet USB enquanto estiver selecionado. Para voltar, escolha Files (MTP) ou USB Internet.
+
+Exemplo: wpa_supplicant.conf.example

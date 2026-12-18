@@ -39,6 +39,7 @@ jobs:
           sh -n rootfs/board/my-device/rootfs-overlay/etc/init.d/S30usb-gadget
           sh -n rootfs/board/my-device/rootfs-overlay/usr/local/bin/usb-mode.sh
           sh -n rootfs/board/my-device/rootfs-overlay/usr/local/bin/ga36-wifi-detect.sh
+          sh -n rootfs/board/my-device/rootfs-overlay/usr/local/bin/ga36-wifi-connect.sh
 
       - name: Build root filesystem
         working-directory: rootfs
@@ -173,6 +174,8 @@ jobs:
           set -euo pipefail
           test -x home/build.sh
           test -x home/fetch-kennel.sh
+          test -s home/overlay/wifi/wpa_supplicant.conf.example
+          test -s home/overlay/wifi/LEIA-ME-WIFI.txt
           bash -n home/build.sh
           bash -n home/fetch-kennel.sh
 
