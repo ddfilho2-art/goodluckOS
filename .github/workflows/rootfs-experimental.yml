@@ -62,6 +62,13 @@ jobs:
         run: |
           docker compose run --build --rm goodluck-builder bash -lc "command -v python3 && command -v pkg-config && command -v hexdump && /src/scripts/configure.sh && /src/scripts/build.sh"
 
+      - name: Restore runner write access to generated image directory
+        run: |
+          set -euo pipefail
+          test -d rootfs/out/images
+          sudo chown "$(id -u):$(id -g)" rootfs/out/images
+          test -w rootfs/out/images
+
       - name: Verify ARMv7 Libretro catalog in rootfs
         run: |
           set -euo pipefail
