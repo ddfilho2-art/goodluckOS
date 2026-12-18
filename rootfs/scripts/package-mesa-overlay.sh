@@ -55,12 +55,13 @@ done
 
 cp -a "$TARGET/usr/lib/gbm/dri_gbm.so" "$PAYLOAD/lib/gbm/"
 
-# Include the DRI modules required by Gallium's EGL/GBM platform.
-[ -d "$TARGET/usr/lib/dri" ] || fail "Mesa DRI module directory missing"
-mkdir -p "$PAYLOAD/lib/dri"
-cp -a "$TARGET/usr/lib/dri/." "$PAYLOAD/lib/dri/"
-[ -s "$PAYLOAD/lib/dri/lima_dri.so" ] || fail "Lima DRI module missing from target"
-[ -s "$PAYLOAD/lib/dri/swrast_dri.so" ] || fail "Softpipe swrast DRI module missing from target"
+# Mesa 26.2.8 links Gallium drivers into libgallium.
+# This headless EGL+GBM build disables GLX, so GLX DRI stub modules are not
+# installed and are not required. Preserve them only if a future config adds them.
+if [ -d "$TARGET/usr/lib/dri" ]; then
+    mkdir -p "$PAYLOAD/lib/dri"
+    cp -a "$TARGET/usr/lib/dri/." "$PAYLOAD/lib/dri/"
+fi
 cp -a "$TARGET/usr/bin/egl-gles-probe" "$PAYLOAD/bin/"
 cp -a "$SOURCE_DIR/run-egl-probes.sh" "$PAYLOAD/bin/"
 cp -a "$SOURCE_DIR/gpu-probe.sh" "$PAYLOAD/bin/goodluckos-gpu-probe"
@@ -79,7 +80,7 @@ cat > "$BUNDLE/MANIFEST.txt" <<MANIFEST
 GoodLuckOS isolated Mesa graphics overlay
 Mesa: $VERSION
 Gallium drivers: Lima + Softpipe
-DRI modules: payload/usr/lib/dri (including lima_dri.so and swrast_dri.so)
+Gallium drivers: Lima + Softpipe linked into libgallium-$VERSION.so\nDRI stub modules: optional; GLX is disabled for this EGL+GBM build
 Target: ARMv7 / Cortex-A7 / NEON / hard-float
 LLVM: disabled
 APIs built: EGL, OpenGL ES 1.x and 2.x (runtime capability is driver-specific)
