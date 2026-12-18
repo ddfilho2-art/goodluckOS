@@ -271,3 +271,26 @@ Resultado: planejamento e branch isolada criados; nenhum core novo compilado/ins
 - A Actions #91 (run ID 50284580667), commit a722cad04e98f835f9bcf7ced7f7fc3c23323ff2, passou por todas as verificações estáticas, incluindo os três scripts auxiliares, a regra LIBM do Snes9x 2010, a macro ESFMU em C, o cross-strip e as ferramentas host. A etapa Buildroot está em andamento.
 - O build gráfico isolado (run ID 50283825199, commit 55ad68bdca6a01d910d94711b274620bd5540cfe) também passou pelo preflight e continua na etapa de Buildroot.
 - Ainda não existem manifestos ou artefatos finais dessas duas execuções. O pacote de aplicação permanece bloqueado até a conclusão do rootfs, verificação ELF e checksum do overlay.
+
+
+### Análise da Actions #91 e correção do pacote Mesa — 2026-12-18 (10:50 BRT)
+
+**Resultado da Actions #91** — run ID 50284580667, commit a722cad04e98f835f9bcf7ced7f7fc3c23323ff2:
+- A validação estática passou.
+- O rootfs avançou pela compilação do Mesa 26.2.8, incluindo os objetos do Lima e do Softpipe, e instalou `libgallium-26.2.8.so`, EGL, GLES e o backend GBM no target.
+- O build falhou no empacotamento do overlay, com `ERROR: Mesa DRI module directory missing`. A validação exigia `/usr/lib/dri/lima_dri.so` e `swrast_dri.so`, mas o build foi configurado deliberadamente com `-Dglx=disabled` e EGL+GBM. No Mesa 26.2.8, o Gallium é ligado no DSO monolítico `libgallium-26.2.8.so`; os stubs DRI para GLX não são instalados nessa configuração. Portanto, a exigência era incorreta e não indicava falha de compilação dos drivers Lima/Softpipe.
+- A evidência no log mostra os objetos `src/gallium/drivers/lima` e o link do DSO Gallium; também mostra a instalação do `dri_gbm.so` em `/usr/lib/gbm`.
+
+**Correções aplicadas**
+- O empacotador agora inclui os módulos DRI apenas se existirem, sem exigir os stubs GLX.
+- O instalador não exige mais `lima_dri.so` e `swrast_dri.so`, que não fazem parte desta configuração EGL+GBM.
+- Os lançadores Lima/Softpipe e o script de diagnóstico deixaram de exportar `LIBGL_DRIVERS_PATH` apontando para um diretório DRI ausente.
+- A verificação de workflow foi ajustada para confirmar a presença do DSO Gallium e do conteúdo do manifesto, sem exigir módulos exclusivos de GLX.
+- O loop de verificação de dependências no instalador foi revisado após a remoção dos caminhos DRI.
+
+**Nova compilação**
+- Actions #92, run ID `50308425002`, commit `89d691145f40001f8d572cc3a373e879b2ce70a0`: iniciada; checkout/preflight ainda pendentes na última consulta.
+- A execução gráfica independente anterior foi cancelada pela política de concorrência; a execução #91 já continha a compilação Mesa e falhou apenas no empacotamento.
+- Nenhum pacote foi aprovado para instalação ainda. O próximo gate é a conclusão do rootfs, verificação dos sete cores base e validação do overlay/checksum.
+
+**Nota técnica:** a presença dos objetos Lima/Softpipe durante a compilação é evidência de build, mas não substitui o teste runtime EGL/GLES no dispositivo. A instalação física continua bloqueada até os testes de artefato e, posteriormente, o teste controlado no GA36.
