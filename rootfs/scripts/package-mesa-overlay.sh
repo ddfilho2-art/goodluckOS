@@ -55,12 +55,22 @@ done
 
 cp -a "$TARGET/usr/lib/gbm/dri_gbm.so" "$PAYLOAD/lib/gbm/"
 
-# Include the DRI modules required by Gallium's EGL/GBM platform.
-[ -d "$TARGET/usr/lib/dri" ] || fail "Mesa DRI module directory missing"
+# Mesa builds the Gallium drivers into one megadriver. The DRI loader
+# expects driver-specific aliases in lib/dri; Buildroot's install step in
+# this configuration installs libgallium but omits the aliases.
+# Verify the real driver entry points before creating relative aliases.
 mkdir -p "$PAYLOAD/lib/dri"
-cp -a "$TARGET/usr/lib/dri/." "$PAYLOAD/lib/dri/"
-[ -s "$PAYLOAD/lib/dri/lima_dri.so" ] || fail "Lima DRI module missing from target"
-[ -s "$PAYLOAD/lib/dri/swrast_dri.so" ] || fail "Softpipe swrast DRI module missing from target"
+READELF=${READELF:-readelf}
+command -v "$READELF" >/dev/null 2>&1 || fail "readelf is required to validate Gallium DRI exports"
+for driver in lima swrast; do
+    if ! "$READELF" --dyn-syms --wide "$TARGET/usr/lib/libgallium-$VERSION.so" |
+        grep -Eq "__driDriverGetExtensions_${driver}([[:space:]]|$)"; then
+        fail "Gallium megadriver does not export __driDriverGetExtensions_${driver}"
+    fi
+    ln -sfn "../libgallium-$VERSION.so" "$PAYLOAD/lib/dri/${driver}_dri.so"
+done
+[ -L "$PAYLOAD/lib/dri/lima_dri.so" ] || fail "Lima DRI alias was not created"
+[ -L "$PAYLOAD/lib/dri/swrast_dri.so" ] || fail "Softpipe DRI alias was not created"
 cp -a "$TARGET/usr/bin/egl-gles-probe" "$PAYLOAD/bin/"
 cp -a "$SOURCE_DIR/run-egl-probes.sh" "$PAYLOAD/bin/"
 cp -a "$SOURCE_DIR/gpu-probe.sh" "$PAYLOAD/bin/goodluckos-gpu-probe"
@@ -79,7 +89,7 @@ cat > "$BUNDLE/MANIFEST.txt" <<MANIFEST
 GoodLuckOS isolated Mesa graphics overlay
 Mesa: $VERSION
 Gallium drivers: Lima + Softpipe
-DRI modules: payload/usr/lib/dri (including lima_dri.so and swrast_dri.so)
+DRI aliases: lima_dri.so and swrast_dri.so -> ../libgallium-$VERSION.so (exports verified)
 Target: ARMv7 / Cortex-A7 / NEON / hard-float
 LLVM: disabled
 APIs built: EGL, OpenGL ES 1.x and 2.x (runtime capability is driver-specific)
