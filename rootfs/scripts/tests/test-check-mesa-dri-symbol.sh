@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 CHECK="$ROOT/check-mesa-dri-symbol.sh"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
