@@ -47,6 +47,9 @@ define LIBRETRO_CORES_RUN_FETCH
 endef
 LIBRETRO_CORES_POST_EXTRACT_HOOKS += LIBRETRO_CORES_RUN_FETCH
 
+# DOSBox-X lists esfm.c under SOURCES_C, whose Makefile rule uses CC/CFLAGS.
+# The define selects the existing scalar C fallback on ARMv7; it does not
+# disable the ESFM synthesis routine or modify the C++ core compiler flags.
 define LIBRETRO_CORES_BUILD_CMDS
 	cd $(@D) && \
 		CC="$(TARGET_CC)" \
@@ -54,9 +57,6 @@ define LIBRETRO_CORES_BUILD_CMDS
 		CXX11="$(TARGET_CXX)" \
 		CXX17="$(TARGET_CXX)" \
 		AR="$(TARGET_AR)" \
-		# DOSBox-X lists esfm.c under SOURCES_C, whose Makefile rule uses CC/CFLAGS.
-		# This define selects the existing scalar C fallback on ARMv7; the ESFM
-		# synthesis routine remains enabled (only its incompatible inline asm is bypassed).
 		CFLAGS="$(TARGET_CFLAGS) -D_ESFMU_DISABLE_ASM_OPTIMIZATIONS" \
 		CXXFLAGS="$(TARGET_CXXFLAGS)" \
 		LDFLAGS="$(TARGET_LDFLAGS)" \
@@ -71,12 +71,7 @@ define LIBRETRO_CORES_BUILD_CMDS
 			-DCMAKE_BUILD_TYPE=Release \
 			-DBUILD_LIBRETRO=ON \
 			-DBUILD_SDL=OFF \
-			-DBUILD_QT=OFF \
-			-DUSE_FFMPEG=OFF \
-			-DUSE_SQLITE3=OFF \
-			-DUSE_MINIZIP=OFF \
-			-DUSE_EDITLINE=OFF \
-			-DUSE_DISCORD_RPC=OFF
+			-BUILD_QT=OFF
 	$(MAKE) -C $(@D)/libretro-mgba/build mgba_libretro
 
 	mkdir -p $(@D)/dist/unix
