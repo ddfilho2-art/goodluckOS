@@ -327,3 +327,8 @@ Resultado: planejamento e branch isolada criados; nenhum core novo compilado/ins
 - Acompanhar a nova Actions disparada pelo commit acima.
 - Exigir aprovação da verificação dos sete cores base, validar ELF32/ARM e ABI, revisar `source-revisions.tsv`, `optional-core-status.tsv` e `installed-cores.txt`, depois validar checksum e conteúdo do overlay.
 - Não montar nem instalar pacote até todos esses gates passarem. Nenhuma alteração foi feita no microSD original e nenhum teste físico foi solicitado nesta etapa.
+
+
+- A correção de permissões foi publicada no commit `0a3993b03676bd1f71b3d88861e5b8ade8ae783b`; a Actions **#94**, run ID `50331632605`, foi disparada para esse commit.
+- Na última consulta, preflight passou e Buildroot estava em execução; as etapas de normalização de permissões, validação do catálogo, checksum do overlay e upload ainda estavam pendentes.
+- Revisão estática adicional identificou um endurecimento desejável antes do pacote final: o manifesto dos opcionais atualmente classifica `BUILT` com base em ELF32/ARM, mas não confirma explicitamente hard-float. Os sete cores obrigatórios já passam pelo `TARGET_CROSS` readelf com verificação hard-float. A classificação dos opcionais será revista após a execução #94, sem cancelar o build em andamento.
