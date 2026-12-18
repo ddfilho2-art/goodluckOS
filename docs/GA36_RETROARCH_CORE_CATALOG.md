@@ -346,3 +346,37 @@ Resultado: planejamento e branch isolada criados; nenhum core novo compilado/ins
 - Actions #95 (run ID `50370477696`) foi cancelada pela atualização seguinte, antes do build. Actions #96 (run ID `50370511665`, commit `fbf71bb583564c17d3fdc28b17f096be657fd8df`) passou pelo preflight e estava em Buildroot na última consulta.
 - Não distribuir o artefato #94 como pacote final de catálogo: apesar dos 31 binários terem sido verificados individualmente, o manifesto opcional estava incompleto. Aguardando #96 para confirmar o manifesto corrigido e gerar pacote reversível dos cores.
 - O overlay Mesa #94 é íntegro e checksum correto; sua aprovação de build não substitui o teste runtime Lima/Softpipe no console.
+
+
+### Resultado definitivo da Actions #96 e pacote de aplicação — 2026-12-18
+
+**Compilação e artefato**
+- Actions #96, run ID `50370511665`, execução #128, commit `fbf71bb583564c17d3fdc28b17f096be657fd8df`, concluiu com `success`; todas as etapas do job passaram.
+- Artefato `goodluckos-a33-mesa-lima-softpipe-overlay-buildroot-2026.11`, ID `17270660289`, tamanho 154,306,792 bytes.
+- ZIP baixado e SHA-256 conferido com o digest do GitHub: `21187bef04764576e2098d6cf60c439699a921db959ca72695369333e67a92bb`.
+- Conteúdo: `rootfs.tar` (375,685,120 bytes), `installed-cores.txt`, `optional-core-status.tsv`, `source-revisions.tsv`, overlay Mesa/Lima/Softpipe e checksum.
+- Manifesto corrigido: 23 de 23 cores opcionais têm linha `BUILT_ARMHF`; `source-revisions.tsv` inclui commits de 40 caracteres para os projetos e `libretro-super` fixado em `93f0b2ea66d1a1ea335c18d6009245958cc3e4a0`.
+- `installed-cores.txt` lista 31 cores; todos os 31 arquivos existem em `/usr/lib/libretro`. Auditoria independente com readelf: 31/31 ELF32, ARM, hard-float, ARMv7, VFP registers e NEON.
+- Checksum do overlay Mesa: aprovado.
+- A falha de manifesto detectada no artefato #94 foi corrigida; o artefato #96 é o primeiro da sequência com o catálogo completo.
+
+**Revisão de compatibilidade**
+- A auditoria das versões de símbolos mostrou que os binários precisam de glibc entre 2.38 e 2.44; alguns também precisam de símbolos recentes `GLIBCXX`/`CXXABI`.
+- Isso significa que ARMv7/hard-float, isoladamente, não garante carregamento em toda instalação antiga. Um core compilado para glibc nova pode falhar no RetroArch de uma imagem antiga.
+- Foi preparado instalador reversível que verifica glibc, libstdc++ (GLIBCXX/CXXABI) e bibliotecas dinâmicas core a core. Instala somente os compatíveis, registra os ignorados e não copia bibliotecas-base nem muda a configuração do RetroArch.
+- O instalador guarda backup dos cores substituídos em `/opt/goodluckos-libretro/build96-fbf71bb/state/original`; o desinstalador restaura os originais e remove apenas arquivos novos. Se detectar alteração posterior num core, interrompe o rollback para não sobrescrever dados modificados.
+- Testes sintéticos passaram: instalação integral (31 cores), desinstalação/restauração, proteção contra arquivo modificado, instalação parcial com glibc 2.35 (somente o core compatível com o requisito desse cenário) e recusa segura com glibc 2.28.
+
+**Pacote preparado**
+- Pacote local para o usuário: `GoodLuckOS-Build96-Installer.zip`, 66,038,784 bytes, SHA-256 `debb62e26239d195bc6adb1a52bc137ae2b2630c49ae438d2a885934730ac1ab`.
+- Inclui `01-CORES` (31 cores e instalador/desinstalador), `02-MESA-OVERLAY` (overlay isolado opcional Mesa 26.2.8 com Lima/Softpipe, probe EGL/GLES e rollback), `03-RELATORIOS` e instruções PT-BR para instalação e ejeção segura do cartão via WSL/Ubuntu, usbipd/PowerShell e Windows.
+- Os scripts POSIX passaram em `sh -n`; checksums dos payloads passaram; ZIP passou em `unzip -t`.
+- O pacote é um add-on para um GoodLuckOS ARMv7 já iniciado, com RetroArch e `/usr/lib/libretro`; não é uma imagem bootável nem inclui o rootfs de diagnóstico de 375 MB.
+- A etapa Mesa é separada e opcional. O instalador mantém o overlay em `/opt/goodluckos-gpu`, não substitui kernel, firmware, Device Tree, boot, `/usr/lib` ou arquivos gráficos-base. A validação real de Lima/Mali400 exige executar o probe no GA36.
+- O documento de instruções contempla desmontar `/mnt/ga36-home` e `/mnt/ga36-linux` (ou os pontos reais identificados com `lsblk`), rodar `sync`, usar `usbipd detach --busid <BUSID>`, `wsl --shutdown` e concluir com Ejetar/Remover Hardware com Segurança no Windows. O comando usbipd devolve o leitor ao Windows, mas não substitui a ejeção final do Windows.
+
+**Limites e próximo gate**
+- Build e auditoria estática aprovados; testes de instalação/rollback aprovados em ambiente simulado.
+- Ainda não foi feito teste de carregamento dos cores nem de renderer EGL/Lima no hardware físico GA36. Não declarar a aceleração Lima como funcional antes do log de runtime.
+- Usar exclusivamente microSD experimental, sem modificar o cartão original de 64 GB.
+- Os arquivos do pacote foram montados no ambiente de trabalho para entrega; não foram adicionados ao repositório Git nesta atualização. Este registro é apenas documental e está fora dos filtros de build.
