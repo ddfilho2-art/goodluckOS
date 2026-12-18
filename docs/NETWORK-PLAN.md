@@ -36,7 +36,7 @@ The separate Panel 1 kernel build branch was inspected:
 - The A33 device tree includes the common GA36-MB DTSI, where `&usb_otg` is `dr_mode = "otg"`, the USB PHY uses the PH8 ID-detect GPIO and the USB power-supply node, and EHCI/OHCI are enabled.
 - The A23 DTSI contains additional AXP223/VBUS details. Those A23-specific changes must not be copied into the user's A33 Gecko device tree without evidence.
 - Important source-tree mismatch: the release branch's checked-in `kernel/Dockerfile` still says Linux v7.2.9, while the approved recovery package downloads the separately built v7.3.8 artifact from run `49883971740`. The new feature branch must use the v7.3.8 kernel build source/workflow when creating any replacement kernel; it must not silently rebuild the older v7.2.9 Dockerfile.
-- The Linux 7.3.8 build confirms MT7601U, RT2800USB and ATH9K_HTC survive `olddefconfig` and compile. `MT76x2U` was requested repeatedly but is removed by `olddefconfig` even though its documented Kconfig prerequisites appear enabled; it is excluded from this release rather than being falsely advertised. MT7612U dongles are therefore not supported by this package.
+- The Linux 7.3.8 target enables the in-tree MT7601U, RTL8XXXU (including RTL8188EU-family devices), RT2800USB and ATH9K_HTC drivers. These symbols must survive final `olddefconfig` and compile before an artifact is released. `MT76x2U` was requested repeatedly but is removed by `olddefconfig` despite its documented prerequisites appearing enabled; it is excluded from this release, so MT7612U dongles are not supported.
 - RTL8188EU is not enabled by blindly setting the legacy `CONFIG_R8188EU` symbol: that staging driver was removed from modern kernels. The modern `rtl8xxxu` driver covers several 8188 variants, but availability in the pinned v7.3.8 source must be verified; if absent, evaluate a maintained backport rather than silently claiming support.
 
 This is evidence that the current Panel 1 kernel build intends to support dual-role USB and NCM gadget mode. It is not proof that the GA36-MB A33 Gecko board's OTG port enumerates correctly in host or device mode.
@@ -90,7 +90,7 @@ Diagnostic helpers: `GA36_NETWORK_DIAGNOSE.sh` (full read-only report) and `ga36
 
 - Add only the required userspace packages after verifying Buildroot 2026.11 package symbols and dependencies.
 - Select in-kernel Wi-Fi drivers based on actual USB adapter chipset IDs, not retail model names alone.
-- Package only required firmware blobs with license/provenance checks. MT7601U, Ralink and Atheros AR9271 firmware are selected. MT76x2U/MT7612U firmware is excluded with its driver until the Kconfig issue is resolved.
+- Package only required firmware blobs with license/provenance checks. MT7601U, Realtek RTL8XXXU (`rtlwifi/rtl8188eufw.bin`), Ralink RT2XX and Atheros AR9271 firmware are selected. MT76x2U/MT7612U firmware is excluded with its driver until the Kconfig issue is resolved.
 - Add connection management using `wpa_supplicant`, `iw` and DHCP.
 - Store credentials with restrictive permissions; never include them in diagnostics or logs.
 - Keep Wi-Fi support optional if it materially increases the rootfs.
@@ -120,6 +120,6 @@ Expose five choices: Files (MTP), USB Internet (NCM), USB Internet (ECM), USB In
 - [ ] Confirm USB host role and VBUS.
 - [ ] Select and validate Wi-Fi adapter chipset(s).
 - [ ] Investigate why MT76x2U disappears from the Linux 7.3.8 Kconfig and add it only after a dedicated build validates it.
-- [ ] Validate RTL8188EU/rtl8xxxu support for the pinned kernel or prepare a maintained backport.
+- [ ] Physically test supported USB Wi-Fi chipset families, including RTL8188EU variants using the in-tree rtl8xxxu driver.
 - [ ] Add Wi-Fi packages, drivers and firmware.
 - [ ] Implement/test integrated Network Manager UI.
