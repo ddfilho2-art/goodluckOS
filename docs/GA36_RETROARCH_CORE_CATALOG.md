@@ -181,3 +181,21 @@ Resultado: planejamento e branch isolada criados; nenhum core novo compilado/ins
 - A branch separada `feature/gpu-profile-overlay` também tem Actions **#83** (run ID `50195010261`) em andamento, commit `3e25c1c6062bf2046bc8f1eb8537a5a0357f9fa2`. Ela já contém preparação isolada do DOSBox com commit/submódulo pinados; não foi modificada nesta correção.
 
 **Estado atualizado:** correções publicadas; preflight aprovado; compilação completa pendente; validação dos artefatos e testes físicos ainda não realizados.
+
+
+## Diário de execução — diagnóstico e correção adicional (2026-12-18)
+
+### Revisão das Actions
+
+- Actions #61 (run ID 50115020461), commit `b0361d3f`: falhou na validação porque `dosbox_libretro.so` não foi gerado. O mGBA compilou e foi copiado; os cores anteriores à validação também produziram saídas.
+- Actions #56 (run ID 50099701634), commit `4517c7a`: falhou durante a extração por erro de aspas no comando de patch da regra DOSBox.
+- A revisão das execuções posteriores confirmou que a falha DOSBox não era apenas ausência do submódulo: na Actions #83 (run ID 50195010261), a fonte e o submódulo foram inicializados e a compilação chegou ao link, mas o compilador ARM rejeitou o assembly inline otimizado em `src/hardware/esfmu/esfm.c:1921` (`asm operand has impossible constraints or there are not enough registers`). A ausência do .so era consequência desse erro.
+- A Actions #84 (run ID 50197171588) revelou outro defeito independente: o Make interpretou `$0` dentro do programa AWK da receita como variável Make vazia, produzindo `LIBRETRO_CORES_RUN_FETCH == original`. A validação estática não detectava essa expansão indevida.
+
+### Correções publicadas
+
+- Commit `d475d2876de0f16442e0f001a56f31dd26bcfc1f` na branch `feature/libretro-core-catalog`: escapado o campo AWK como `$$0` na receita Make; adicionado `-D_ESFMU_DISABLE_ASM_OPTIMIZATIONS` aos CXXFLAGS do lote de cores para selecionar a implementação C portável do ESFMU em ARM, evitando a rotina assembly incompatível com as restrições de registradores do toolchain.
+- Commit `55ad68bdca6a01d910d94711b274620bd5540cfe` na branch `feature/gpu-profile-overlay`: aplicada a mesma desativação localizada por macro ao lote principal de cores, preservando a separação das branches.
+- A macro é específica do trecho ESFMU do DOSBox; não altera o kernel, Device Tree, driver gráfico ou configurações de painel.
+
+**Estado:** correções publicadas e novas Actions disparadas pelo push. Ainda não há build aprovado nem pacote instalável. Acompanhar as duas novas execuções, revisar o log de DOSBox até o link e validar os oito cores obrigatórios, ELF32/ARM hard-float, manifesto e overlay antes de empacotar.
