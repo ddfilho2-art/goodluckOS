@@ -13,7 +13,7 @@ Imagem de teste para GA36-MB A33 Gecko com painel Panel 1.
 
 ## Limitações
 As verificações estáticas não provam que Lima inicialize na GPU física. A aceleração Mali-400, LCD, áudio, controles, estabilidade e temperatura ainda exigem teste no console. Softpipe é renderização por CPU.
-A imagem bruta mantém a geometria da base de 1 GiB. Depois de confirmar o primeiro boot no cartão de 256 GB, use System > Resize Home para incorporar espaço adicional à HOME. A configuração de RAM não é forçada para 1 GiB.
+A imagem de instalação é pequena e mantém inicialmente a partição HOME reduzida. **Para cumprir o requisito de pelo menos 230 GB acessíveis pelo Windows, é obrigatório expandir a HOME no primeiro boot.** Abra `System > Resize HOME Partition`, confira o espaço livre indicado, escolha `Do It` e aguarde o console reiniciar. A ferramenta faz backup do conteúdo de HOME, amplia a partição FAT32 até o fim do microSD, formata e restaura os arquivos. Em um cartão nominal de 256 GB, a HOME deverá ficar acima de 230 GB decimais (o valor exato depende da capacidade real do cartão). Só depois dessa etapa o espaço estará disponível no Windows. Não interrompa o processo. A configuração de RAM não é forçada para 1 GiB.
 
 ## Extração do pacote no Windows 10
 
@@ -33,9 +33,10 @@ Não grave o arquivo `.img.gz` diretamente no microSD. Se a conferência SHA-256
 3. Grave este arquivo .img no cartão com Rufus ou balenaEtcher (não copie o arquivo para uma partição).
 4. Quando terminar, ejete com segurança pelo Windows.
 5. Com o console desligado, insira o cartão experimental e teste o boot.
-6. Não aceite no Windows mensagens para formatar partições desconhecidas.
+6. No primeiro boot, abra `System > Resize HOME Partition`, confirme `Do It` e aguarde a reinicialização. Esta etapa é indispensável: ela expande a partição FAT32 `HOME` para ocupar o espaço restante do cartão e deve deixá-la com mais de 230 GB em um microSD nominal de 256 GB. A ferramenta salva e restaura os arquivos existentes de HOME durante a operação.
+7. Depois do redimensionamento, desligue o console e ejete o cartão com segurança. Ao conectá-lo ao Windows, a partição `HOME` deverá aparecer com mais de 230 GB. O Windows pode mostrar também uma pequena partição Linux desconhecida: **cancele qualquer pedido para formatá-la**.
 
-A geometria mantém a estrutura GoodLuckOS: reserva de bootloader, partição linux a partir de 128 MiB e HOME a partir de 512 MiB.
+A geometria inicial mantém a estrutura GoodLuckOS: reserva de bootloader, partição Linux a partir de 128 MiB e HOME a partir de 512 MiB. O utilitário `Resize HOME Partition` altera a tabela de partições no próprio cartão e estende a HOME FAT32 até o fim da capacidade detectada.
 
 ## Ejeção segura
 No Windows, feche o gravador e janelas do cartão, use Remover hardware com segurança/Ejetar e espere a confirmação antes de remover o leitor. No WSL, desmonte todos os volumes Linux montados, execute sync e depois destaque o dispositivo USB pelo usbipd. Não use wsl --shutdown como substituto da desmontagem.
