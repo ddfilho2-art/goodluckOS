@@ -1,101 +1,42 @@
 # syntax=docker/dockerfile:1
-FROM debian:bookworm-slim AS builder
-
+FROM debian:bookworm-slim AS image_builder
 ENV LIBGUESTFS_BACKEND=direct
-
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-    parted \
-    libguestfs-tools \
-    qemu-system-x86 \
-    linux-image-amd64 \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    parted libguestfs-tools qemu-system-x86 linux-image-amd64 \
     && rm -rf /var/lib/apt/lists/*
-
 WORKDIR /workspace
+ARG VARIANT=a33_panel1
+COPY "staging/goodluck_base_${VARIANT}.img" ./goodluck_base.img
+COPY staging/stock_sdcard.img ./stock_sdcard.img
+COPY "staging/android_boot_${VARIANT}.img" ./android_boot.img
+COPY staging/rootfs.tar ./rootfs.tar
+COPY staging/home.tar ./home.tar
 
-ARG VARIANT
+RUN set -eux; \
+    cp goodluck_base.img goodluckos_ga36mb_a33_gecko_panel1.img; \
+    test "$(stat -c %s stock_sdcard.img)" -eq 134217728; \
+    test "$(dd if=android_boot.img bs=1 count=8 status=none)" = "ANDROID!"; \
+    kernel_bytes="$(stat -c %s android_boot.img)"; \
+    test "$kernel_bytes" -lt $(((262144 - 172032) * 512)); \
+    dd if=stock_sdcard.img of=goodluckos_ga36mb_a33_gecko_panel1.img bs=512 skip=1 seek=1 count=172031 conv=notrunc status=progress; \
+    dd if=android_boot.img of=goodluckos_ga36mb_a33_gecko_panel1.img bs=512 seek=172032 conv=notrunc status=progress; \
+    sync
 
-RUN truncate -s 1G "goodluck_${VARIANT}.img" && \
-    parted -a optimal -s "goodluck_${VARIANT}.img" \
-    mklabel msdos \
-    mkpart primary ext4 128MiB 512MiB \
-    mkpart primary fat32 512MiB 100%
-
-RUN dd if=/dev/zero of="goodluck_${VARIANT}.img" bs=512 skip=1 seek=1 count=262143 conv=notrunc
-
-COPY "staging/android_boot_${VARIANT}.img" ./
-RUN dd if="android_boot_${VARIANT}.img" of="goodluck_${VARIANT}.img" bs=512 seek=172032 conv=notrunc
-
-COPY staging/rootfs.tar ./
-RUN guestfish -a "goodluck_${VARIANT}.img" <<EOF
+# Keep sector 0 and the base partition table; format/populate only linux and HOME.
+RUN guestfish --rw -a goodluckos_ga36mb_a33_gecko_panel1.img <<'EOF'
 run
+list-partitions
 mkfs-opts ext4 /dev/sda1 label:linux
 mount /dev/sda1 /
 tar-in rootfs.tar /
+df /
 umount /
-EOF
-
-COPY staging/home.tar ./
-RUN guestfish -a "goodluck_${VARIANT}.img" <<EOF
-run
 mkfs-opts vfat /dev/sda2 label:HOME
 mount /dev/sda2 /
 tar-in home.tar /
+df /
 umount /
 EOF
 
-# # Inject custom bootlogo
-# COPY res/goodluck_bootlogo.bmp ./goodluck_bootlogo.bmp
-# RUN guestfish -a goodluck_$VARIANT.img <<EOF
-# run
-# mount-vfs "offset=37748736" "vfat" /dev/sda /
-# upload goodluck_bootlogo.bmp /bootlogo.bmp
-# umount /
-# EOF
-
-#######
-# A23 #
-#######
-# RUN truncate -s 1G goodluck_a23.img && \
-#     parted -a optimal -s goodluck_a23.img \
-#     mklabel msdos \
-#     mkpart primary ext4 128MiB 512MiB \
-#     mkpart primary fat32 512MiB 100%
-#
-# # COPY sdcard.img ./
-# RUN dd if=/dev/zero of=goodluck_a23.img bs=512 skip=1 seek=1 count=262143 conv=notrunc
-#
-# COPY staging/android_boot_a23.img ./
-# RUN dd if=android_boot_a23.img of=goodluck_a23.img bs=512 seek=172032 conv=notrunc
-#
-# COPY staging/rootfs.tar ./
-# RUN guestfish -a goodluck_a23.img <<EOF
-# run
-# mkfs-opts ext4 /dev/sda1 label:linux
-# mount /dev/sda1 /
-# tar-in rootfs.tar /
-# umount /
-# EOF
-#
-# COPY staging/home.tar ./
-# RUN guestfish -a goodluck_a23.img <<EOF
-# run
-# mkfs-opts vfat /dev/sda2 label:HOME
-# mount /dev/sda2 /
-# tar-in home.tar /
-# umount /
-# EOF
-
-# # Inject custom bootlogo
-# COPY res/goodluck_bootlogo.bmp ./goodluck_bootlogo.bmp
-# RUN guestfish -a goodluck_a23.img <<EOF
-# run
-# mount-vfs "offset=37748736" "vfat" /dev/sda /
-# upload goodluck_bootlogo.bmp /bootlogo.bmp
-# umount /
-# EOF
-
 FROM scratch AS export
-ARG VARIANT
-COPY --from=builder "/workspace/goodluck_${VARIANT}.img" "/goodluck_base_${VARIANT}.img"
-#COPY --from=builder /workspace/goodluck_a23.img /goodluck_base_a23.img
+COPY --from=image_builder /workspace/goodluckos_ga36mb_a33_gecko_panel1.img /goodluckos_ga36mb_a33_gecko_panel1.img

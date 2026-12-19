@@ -43,3 +43,8 @@ echo "[+] ARM EGL/GLES runtime probe added to rootfs.tar"
 
 # Create a small, reversible userspace package. Do NOT install rootfs.tar as this package.
 bash "/src/scripts/package-mesa-overlay.sh" "$TARGET" "/src/out/images"
+
+# Embed the verified Mesa overlay at build time; no on-device doas install.
+bash "/src/scripts/integrate-mesa-overlay.sh" \
+    "$TARGET" "$IMAGE" \
+    "/src/out/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz"

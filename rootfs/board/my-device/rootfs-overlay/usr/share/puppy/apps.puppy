@@ -104,6 +104,28 @@ DESCRIPTION=It's Doom.
 ICON=/usr/share/icons/chocolate-doom.png
 COMMAND=chocolate-doom
 
+[ENTRY]
+CATEGORY=Emulators/Frontends
+NAME=RetroArch (Lima Experimental)
+DESCRIPTION=RetroArch with isolated Mesa Lima userspace (experimental)
+COMMAND=/opt/goodluckos-gpu/current/usr/bin/goodluckos-retroarch-lima
+ICON=/usr/share/icons/retroarch.png
+
+[ENTRY]
+CATEGORY=System
+NAME=GPU / Lima Diagnostics
+DESCRIPTION=Test Lima hardware GLES2 and Softpipe software fallback
+TERMINAL=1
+COMMAND=/opt/goodluckos-gpu/current/usr/bin/goodluckos-gpu-probe
+ICON=/usr/share/icons/system-settings.png
+
+[ENTRY]
+CATEGORY=System
+NAME=Remove Experimental Mesa
+DESCRIPTION=Remove only the isolated Mesa overlay
+COMMAND=are-you-sure "Remove the experimental Mesa overlay?" "doas /usr/local/sbin/goodluckos-remove-mesa-overlay"
+ICON=/usr/share/icons/system-settings.png
+
 [ARCHIVE]
 NAME=Playstation
 Description=Sony Playstation

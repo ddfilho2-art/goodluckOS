@@ -1,0 +1,31 @@
+# GoodLuckOS — GA36-MB A33 Gecko / Panel 1
+
+Imagem de teste para GA36-MB A33 Gecko com painel Panel 1.
+
+## Componentes
+- Base oficial GoodLuckOS A33 Panel 1, mantendo MBR e geometria original.
+- Bootloader recuperado do prefixo stock oficial GA36-MB A33 Gecko.
+- Kernel Linux 7.2.9 e Device Tree ga36mb-a33-panel1.dtb.
+- Rootfs Buildroot 2026.11 e HOME do mesmo commit.
+- Mesa 26.2.8 Lima + Softpipe integrada isoladamente em /opt/goodluckos-gpu.
+- RetroArch padrão preservado; atalho experimental separado para Lima.
+- Diagnóstico EGL/GLES para Lima e Softpipe.
+
+## Limitações
+As verificações estáticas não provam que Lima inicialize na GPU física. A aceleração Mali-400, LCD, áudio, controles, estabilidade e temperatura ainda exigem teste no console. Softpipe é renderização por CPU.
+A imagem bruta mantém a geometria da base de 1 GiB. Depois de confirmar o primeiro boot no cartão de 256 GB, use System > Resize Home para incorporar espaço adicional à HOME. A configuração de RAM não é forçada para 1 GiB.
+
+## Instalação — somente no cartão de teste
+1. Guarde o microSD original de 64 GB e mantenha-o fora do leitor.
+2. Use somente o microSD novo de 256 GB.
+3. Grave este arquivo .img no cartão com Rufus ou balenaEtcher (não copie o arquivo para uma partição).
+4. Quando terminar, ejete com segurança pelo Windows.
+5. Com o console desligado, insira o cartão experimental e teste o boot.
+6. Não aceite no Windows mensagens para formatar partições desconhecidas.
+
+A geometria mantém a estrutura GoodLuckOS: reserva de bootloader, partição linux a partir de 128 MiB e HOME a partir de 512 MiB.
+
+## Ejeção segura
+No Windows, feche o gravador e janelas do cartão, use Remover hardware com segurança/Ejetar e espere a confirmação antes de remover o leitor. No WSL, desmonte todos os volumes Linux montados, execute sync e depois destaque o dispositivo USB pelo usbipd. Não use wsl --shutdown como substituto da desmontagem.
+
+Nunca conecte nem grave no cartão original.
