@@ -80,25 +80,31 @@ jobs:
         run: |
           set -euo pipefail
           archive=goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz
+          listing=$(mktemp "${RUNNER_TEMP:-/tmp}/mesa-overlay-files.XXXXXX")
+          verbose=$(mktemp "${RUNNER_TEMP:-/tmp}/mesa-overlay-verbose.XXXXXX")
+          trap 'rm -f "$listing" "$verbose"' EXIT
           test -s "$archive"
           test -s "$archive.sha256"
           sha256sum -c "$archive.sha256"
-          tar -tzf "$archive" > overlay-files.txt
-          grep -qx './payload/usr/lib/libEGL.so.1.0.0' overlay-files.txt
-          grep -qx './payload/usr/lib/libGLESv2.so.2.0.0' overlay-files.txt
-          grep -qx './payload/usr/lib/libgbm.so.1.0.0' overlay-files.txt
-          grep -qx './payload/usr/lib/libgallium-26.2.8.so' overlay-files.txt
-          grep -qx './payload/usr/lib/gbm/dri_gbm.so' overlay-files.txt
-          grep -qx './payload/usr/lib/dri/libdril_dri.so' overlay-files.txt
-          grep -qx './payload/usr/lib/dri/lima_dri.so' overlay-files.txt
-          grep -qx './payload/usr/lib/dri/swrast_dri.so' overlay-files.txt
-          tar -tvzf "$archive" | grep -F 'lima_dri.so -> libdril_dri.so'
-          tar -tvzf "$archive" | grep -F 'swrast_dri.so -> libdril_dri.so'
-          grep -qx './payload/usr/bin/egl-gles-probe' overlay-files.txt
-          grep -qx './MANIFEST.txt' overlay-files.txt
-          grep -qx './SHA256SUMS' overlay-files.txt
-          grep -qx './install-mesa-overlay.sh' overlay-files.txt
-          grep -qx './uninstall-mesa-overlay.sh' overlay-files.txt
+          # Buildroot runs inside Docker as root. Keep verification scratch files
+          # outside the bind-mounted images directory so they remain runner-writable.
+          tar -tzf "$archive" > "$listing"
+          grep -qx './payload/usr/lib/libEGL.so.1.0.0' "$listing"
+          grep -qx './payload/usr/lib/libGLESv2.so.2.0.0' "$listing"
+          grep -qx './payload/usr/lib/libgbm.so.1.0.0' "$listing"
+          grep -qx './payload/usr/lib/libgallium-26.2.8.so' "$listing"
+          grep -qx './payload/usr/lib/gbm/dri_gbm.so' "$listing"
+          grep -qx './payload/usr/lib/dri/libdril_dri.so' "$listing"
+          grep -qx './payload/usr/lib/dri/lima_dri.so' "$listing"
+          grep -qx './payload/usr/lib/dri/swrast_dri.so' "$listing"
+          tar -tvzf "$archive" > "$verbose"
+          grep -F 'lima_dri.so -> libdril_dri.so' "$verbose"
+          grep -F 'swrast_dri.so -> libdril_dri.so' "$verbose"
+          grep -qx './payload/usr/bin/egl-gles-probe' "$listing"
+          grep -qx './MANIFEST.txt' "$listing"
+          grep -qx './SHA256SUMS' "$listing"
+          grep -qx './install-mesa-overlay.sh' "$listing"
+          grep -qx './uninstall-mesa-overlay.sh' "$listing"
 
       - name: Upload diagnostic rootfs, Buildroot config and safe overlay package
         uses: actions/upload-artifact@v4
