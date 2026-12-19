@@ -16,13 +16,15 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: goodluckos-a33-panel1-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-rootfs:
+    if: ${{ !contains(github.event.head_commit.message || '', '[image-only]') }}
     name: Build Buildroot rootfs and integrate Mesa overlay
     runs-on: ubuntu-24.04
     timeout-minutes: 360
@@ -101,6 +103,7 @@ jobs:
           include-hidden-files: true
 
   build-kernel:
+    if: ${{ !contains(github.event.head_commit.message || '', '[image-only]') }}
     name: Build Linux 7.2.9 A33 Panel 1 kernel
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -140,10 +143,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: |
+      - name: Build HOME from its project directory
+        working-directory: home
+        run: |
           set -euo pipefail
-          bash home/build.sh
-          test -s home/out/home.tar
+          bash build.sh
+          test -s out/home.tar
       - uses: actions/upload-artifact@v4
         with:
           name: a33-panel1-home
@@ -155,14 +160,46 @@ jobs:
     name: Assemble complete flashable A33 Panel 1 image
     runs-on: ubuntu-24.04
     needs: [build-rootfs, build-kernel, build-home]
+    if: ${{ always() && needs.build-home.result == 'success' && (needs.build-rootfs.result == 'success' || needs.build-rootfs.result == 'skipped') && (needs.build-kernel.result == 'success' || needs.build-kernel.result == 'skipped') }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
-      - name: Download build artifacts
+      - name: Download rootfs from the first build attempt
+        if: ${{ contains(github.event.head_commit.message || '', '[image-only]') }}
         uses: actions/download-artifact@v4
         with:
-          path: ./downloaded
+          name: a33-panel1-rootfs
+          run-id: 50511098578
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ./downloaded/a33-panel1-rootfs
+      - name: Download kernel from the first build attempt
+        if: ${{ contains(github.event.head_commit.message || '', '[image-only]') }}
+        uses: actions/download-artifact@v4
+        with:
+          name: a33-panel1-kernel
+          run-id: 50511098578
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ./downloaded/a33-panel1-kernel
+      - name: Download rootfs from this run
+        if: ${{ !contains(github.event.head_commit.message || '', '[image-only]') }}
+        uses: actions/download-artifact@v4
+        with:
+          name: a33-panel1-rootfs
+          path: ./downloaded/a33-panel1-rootfs
+      - name: Download kernel from this run
+        if: ${{ !contains(github.event.head_commit.message || '', '[image-only]') }}
+        uses: actions/download-artifact@v4
+        with:
+          name: a33-panel1-kernel
+          path: ./downloaded/a33-panel1-kernel
+      - name: Download HOME from this run
+        uses: actions/download-artifact@v4
+        with:
+          name: a33-panel1-home
+          path: ./downloaded/a33-panel1-home
       - name: Stage rootfs, kernel and HOME
         run: |
           set -euo pipefail
