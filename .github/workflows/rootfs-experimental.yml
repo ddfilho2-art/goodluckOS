@@ -209,7 +209,7 @@ jobs:
           cp downloaded/a33-panel1-rootfs/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz.sha256 rootfs/out/images/
           cp downloaded/a33-panel1-rootfs/.config rootfs/out/
           cp downloaded/a33-panel1-kernel/android_boot_a33_panel1.img kernel/out/
-          cp downloaded/a33-panel1-kernel/ga36mb-a33-panel1.dtb kernel/out/dtb/
+          cp downloaded/a33-panel1-kernel/dtb/ga36mb-a33-panel1.dtb kernel/out/dtb/
           cp downloaded/a33-panel1-kernel/kernel_config.txt kernel/out/
           cp downloaded/a33-panel1-home/home.tar home/out/
       - name: Integrate Mesa and current menu into reused Build #131 rootfs
