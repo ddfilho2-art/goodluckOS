@@ -19,7 +19,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: goodluckos-a33-panel1-${{ github.ref }}
+  group: goodluckos-a33-panel1-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -169,8 +169,8 @@ jobs:
         if: ${{ contains(github.event.head_commit.message || '', '[image-only]') }}
         uses: actions/download-artifact@v4
         with:
-          name: a33-panel1-rootfs
-          run-id: 50511098578
+          name: goodluckos-a33-mesa-lima-softpipe-overlay-buildroot-2026.11
+          run-id: 50415824138
           repository: ${{ github.repository }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ./downloaded/a33-panel1-rootfs
@@ -204,14 +204,33 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p rootfs/out/images kernel/out/dtb home/out image/staging
-          cp downloaded/a33-panel1-rootfs/rootfs.tar rootfs/out/images/
-          cp downloaded/a33-panel1-rootfs/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz rootfs/out/images/
-          cp downloaded/a33-panel1-rootfs/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz.sha256 rootfs/out/images/
+          cp downloaded/a33-panel1-rootfs/images/rootfs.tar rootfs/out/images/
+          cp downloaded/a33-panel1-rootfs/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz rootfs/out/images/
+          cp downloaded/a33-panel1-rootfs/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz.sha256 rootfs/out/images/
           cp downloaded/a33-panel1-rootfs/.config rootfs/out/
           cp downloaded/a33-panel1-kernel/android_boot_a33_panel1.img kernel/out/
           cp downloaded/a33-panel1-kernel/ga36mb-a33-panel1.dtb kernel/out/dtb/
           cp downloaded/a33-panel1-kernel/kernel_config.txt kernel/out/
           cp downloaded/a33-panel1-home/home.tar home/out/
+      - name: Integrate Mesa and current menu into reused Build #131 rootfs
+        if: ${{ contains(github.event.head_commit.message || '', '[image-only]') }}
+        run: |
+          set -euo pipefail
+          (cd rootfs/out/images && sha256sum -c goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz.sha256)
+          mkdir -p rootfs/out/rootfs-tree
+          tar -xf rootfs/out/images/rootfs.tar -C rootfs/out/rootfs-tree
+          install -D -m 0644 rootfs/board/my-device/rootfs-overlay/etc/doas.conf rootfs/out/rootfs-tree/etc/doas.conf
+          install -D -m 0644 rootfs/board/my-device/rootfs-overlay/usr/share/puppy/apps.puppy rootfs/out/rootfs-tree/usr/share/puppy/apps.puppy
+          TMPDIR=/tmp bash rootfs/scripts/integrate-mesa-overlay.sh \
+            rootfs/out/rootfs-tree \
+            rootfs/out/images/rootfs.tar \
+            rootfs/out/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz
+          tar -tf rootfs/out/images/rootfs.tar > /tmp/rootfs-final-list.txt
+          grep -Fxq './opt/goodluckos-gpu/versions/26.2.8/usr/lib/libgallium-26.2.8.so' /tmp/rootfs-final-list.txt
+          grep -Fxq './usr/local/sbin/goodluckos-remove-mesa-overlay' /tmp/rootfs-final-list.txt
+          tar -tvf rootfs/out/images/rootfs.tar > /tmp/rootfs-final-verbose.txt
+          grep -Fq 'current -> versions/26.2.8' /tmp/rootfs-final-verbose.txt
+          grep -Fq 'RetroArch (Lima Experimental)' rootfs/out/rootfs-tree/usr/share/puppy/apps.puppy
       - name: Download pinned Gecko bootloader prefix and official Panel 1 base
         run: |
           set -euo pipefail
@@ -247,7 +266,7 @@ jobs:
             echo "Build UTC: $(date -u +%FT%TZ)"
             echo "Kernel: Linux 7.2.9; android_boot_a33_panel1.img"
             echo "Device Tree: ga36mb-a33-panel1.dtb"
-            echo "Rootfs: Buildroot 2026.11"
+            echo "Rootfs: Buildroot 2026.11; base binaries from successful Build #131 artifact (run 50415824138), current menu/doas and Mesa integration applied during assembly"
             echo "Mesa: 26.2.8 (isolated Lima + Softpipe integrated in rootfs)"
             echo "Stock prefix SHA-256: 8463153598470d306a8706a7828a75eaf1b9ba2f915a3164a6b10eb00f31d914"
             echo "Official Panel 1 base ZIP SHA-256: a6b2cd57b0f17a4420037dfa4ffa7269da5974b6f59d87b6e7ccc39eeaf76030"
