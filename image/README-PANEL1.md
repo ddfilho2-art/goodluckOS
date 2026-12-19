@@ -29,3 +29,5 @@ A geometria mantém a estrutura GoodLuckOS: reserva de bootloader, partição li
 No Windows, feche o gravador e janelas do cartão, use Remover hardware com segurança/Ejetar e espere a confirmação antes de remover o leitor. No WSL, desmonte todos os volumes Linux montados, execute sync e depois destaque o dispositivo USB pelo usbipd. Não use wsl --shutdown como substituto da desmontagem.
 
 Nunca conecte nem grave no cartão original.
+
+A origem do prefixo de boot é o dump público GA36-MB A33 Gecko com hash SHA-256 conferido e script.bin validado contra o identificador da variante Gecko. A imagem mantém o setor MBR da base A33 Panel 1 e restaura os setores reservados de boot do dump stock; não exige leitura ou escrita no cartão original do usuário.
