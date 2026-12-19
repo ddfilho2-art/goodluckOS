@@ -29,12 +29,12 @@ list-partitions
 mkfs-opts ext4 /dev/sda1 label:linux
 mount /dev/sda1 /
 tar-in rootfs.tar /
-df /
+df
 umount /
 mkfs-opts vfat /dev/sda2 label:HOME
 mount /dev/sda2 /
 tar-in home.tar /
-df /
+df
 umount /
 EOF
 
