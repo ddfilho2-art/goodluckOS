@@ -15,6 +15,18 @@ Imagem de teste para GA36-MB A33 Gecko com painel Panel 1.
 As verificações estáticas não provam que Lima inicialize na GPU física. A aceleração Mali-400, LCD, áudio, controles, estabilidade e temperatura ainda exigem teste no console. Softpipe é renderização por CPU.
 A imagem bruta mantém a geometria da base de 1 GiB. Depois de confirmar o primeiro boot no cartão de 256 GB, use System > Resize Home para incorporar espaço adicional à HOME. A configuração de RAM não é forçada para 1 GiB.
 
+## Extração do pacote no Windows 10
+
+O artefato de download contém a imagem como `.img.gz` para reduzir o tamanho da transferência.
+
+1. Baixe o artefato do GitHub Actions e extraia o ZIP externo para uma pasta.
+2. Deixe juntos nessa pasta o arquivo `.img.gz`, os dois arquivos de checksum e os arquivos `EXTRAIR_IMAGEM.*`.
+3. Dê dois cliques em **EXTRAIR_IMAGEM.bat**.
+4. Aguarde a extração. O script confere o hash do arquivo compactado e da imagem bruta.
+5. Ao terminar, deve aparecer `goodluckos_ga36mb_a33_gecko_panel1.img` na mesma pasta. É esse arquivo `.img` que será gravado no cartão.
+
+Não grave o arquivo `.img.gz` diretamente no microSD. Se a conferência SHA-256 falhar, não use a imagem.
+
 ## Instalação — somente no cartão de teste
 1. Guarde o microSD original de 64 GB e mantenha-o fora do leitor.
 2. Use somente o microSD novo de 256 GB.

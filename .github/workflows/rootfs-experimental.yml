@@ -291,14 +291,30 @@ jobs:
             echo "The original 64 GB microSD was not accessed or modified."
           } > image/out/BUILDINFO.txt
           cp image/README-PANEL1.md image/out/README-INSTALACAO.txt
+      - name: Compress image for simpler download
+        run: |
+          set -euo pipefail
+          IMAGE=image/out/goodluckos_ga36mb_a33_gecko_panel1.img
+          gzip -1 -c "$IMAGE" > "$IMAGE.gz"
+          gzip -t "$IMAGE.gz"
+          sha256sum "$IMAGE.gz" > "$IMAGE.gz.sha256"
+          cp image/EXTRAIR_IMAGEM.ps1 image/out/EXTRAIR_IMAGEM.ps1
+          cp image/EXTRAIR_IMAGEM.bat image/out/EXTRAIR_IMAGEM.bat
+          {
+            echo "Compressed image SHA-256: $(cut -d' ' -f1 "$IMAGE.gz.sha256")"
+            echo "Compressed image size bytes: $(stat -c %s "$IMAGE.gz")"
+          } >> image/out/BUILDINFO.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: goodluckos-ga36mb-a33-gecko-panel1-full-image
+          name: goodluckos-ga36mb-a33-gecko-panel1-compressed-image
           path: |
-            image/out/goodluckos_ga36mb_a33_gecko_panel1.img
+            image/out/goodluckos_ga36mb_a33_gecko_panel1.img.gz
+            image/out/goodluckos_ga36mb_a33_gecko_panel1.img.gz.sha256
             image/out/goodluckos_ga36mb_a33_gecko_panel1.img.sha256
             image/out/BUILDINFO.txt
             image/out/README-INSTALACAO.txt
+            image/out/EXTRAIR_IMAGEM.ps1
+            image/out/EXTRAIR_IMAGEM.bat
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
