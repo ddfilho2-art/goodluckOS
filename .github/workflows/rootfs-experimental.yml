@@ -218,19 +218,28 @@ jobs:
           set -euo pipefail
           (cd rootfs/out/images && sha256sum -c goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz.sha256)
           mkdir -p rootfs/out/rootfs-tree
-          tar -xf rootfs/out/images/rootfs.tar -C rootfs/out/rootfs-tree
-          install -D -m 0644 rootfs/board/my-device/rootfs-overlay/etc/doas.conf rootfs/out/rootfs-tree/etc/doas.conf
-          install -D -m 0644 rootfs/board/my-device/rootfs-overlay/usr/share/puppy/apps.puppy rootfs/out/rootfs-tree/usr/share/puppy/apps.puppy
-          TMPDIR=/tmp bash rootfs/scripts/integrate-mesa-overlay.sh \
+          sudo tar --numeric-owner --same-owner -xpf rootfs/out/images/rootfs.tar -C rootfs/out/rootfs-tree
+          sudo install -D -m 0644 rootfs/board/my-device/rootfs-overlay/etc/doas.conf rootfs/out/rootfs-tree/etc/doas.conf
+          sudo install -D -m 0644 rootfs/board/my-device/rootfs-overlay/usr/share/puppy/apps.puppy rootfs/out/rootfs-tree/usr/share/puppy/apps.puppy
+          sudo env TMPDIR=/tmp bash rootfs/scripts/integrate-mesa-overlay.sh \
             rootfs/out/rootfs-tree \
             rootfs/out/images/rootfs.tar \
             rootfs/out/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz
+          # Update these two original tar members as well: replacing them only in
+          # the extracted tree would not change the already-built rootfs archive.
+          sudo tar --delete -f rootfs/out/images/rootfs.tar ./etc/doas.conf ./usr/share/puppy/apps.puppy
+          sudo tar --format=pax --owner=0 --group=0 --numeric-owner -rf rootfs/out/images/rootfs.tar \
+            -C rootfs/out/rootfs-tree ./etc/doas.conf ./usr/share/puppy/apps.puppy
+          sudo chown "$USER":"$USER" rootfs/out/images/rootfs.tar
           tar -tf rootfs/out/images/rootfs.tar > /tmp/rootfs-final-list.txt
           grep -Fxq './opt/goodluckos-gpu/versions/26.2.8/usr/lib/libgallium-26.2.8.so' /tmp/rootfs-final-list.txt
           grep -Fxq './usr/local/sbin/goodluckos-remove-mesa-overlay' /tmp/rootfs-final-list.txt
           tar -tvf rootfs/out/images/rootfs.tar > /tmp/rootfs-final-verbose.txt
           grep -Fq 'current -> versions/26.2.8' /tmp/rootfs-final-verbose.txt
-          grep -Fq 'RetroArch (Lima Experimental)' rootfs/out/rootfs-tree/usr/share/puppy/apps.puppy
+          sudo tar -xOf rootfs/out/images/rootfs.tar ./usr/share/puppy/apps.puppy > /tmp/apps-final.puppy
+          sudo tar -xOf rootfs/out/images/rootfs.tar ./etc/doas.conf > /tmp/doas-final.conf
+          grep -Fq 'RetroArch (Lima Experimental)' /tmp/apps-final.puppy
+          grep -Fq 'goodluckos-remove-mesa-overlay' /tmp/doas-final.conf
       - name: Download pinned Gecko bootloader prefix and official Panel 1 base
         run: |
           set -euo pipefail
