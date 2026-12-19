@@ -8,7 +8,7 @@ required=(
   "staging/goodluck_base_${VARIANT}.img"
   "staging/stock_sdcard.img"
   "../kernel/out/android_boot_${VARIANT}.img"
-  "../kernel/out/dtb/ga36mb-${VARIANT}.dtb"
+  "../kernel/out/dtb/ga36mb-a33-panel1.dtb"
   "../rootfs/out/images/rootfs.tar"
   "../home/out/home.tar"
 )
