@@ -30,11 +30,14 @@ Não grave o arquivo `.img.gz` diretamente no microSD. Se a conferência SHA-256
 ## Instalação — somente no cartão de teste
 1. Guarde o microSD original de 64 GB e mantenha-o fora do leitor.
 2. Use somente o microSD novo de 256 GB.
-3. Grave este arquivo .img no cartão com Rufus ou balenaEtcher (não copie o arquivo para uma partição).
-4. Quando terminar, ejete com segurança pelo Windows.
-5. Com o console desligado, insira o cartão experimental e teste o boot.
-6. No primeiro boot, abra `System > Resize HOME Partition`, confirme `Do It` e aguarde a reinicialização. Esta etapa é indispensável: ela expande a partição FAT32 `HOME` para ocupar o espaço restante do cartão e deve deixá-la com mais de 230 GB em um microSD nominal de 256 GB. A ferramenta salva e restaura os arquivos existentes de HOME durante a operação.
-7. Depois do redimensionamento, desligue o console e ejete o cartão com segurança. Ao conectá-lo ao Windows, a partição `HOME` deverá aparecer com mais de 230 GB. O Windows pode mostrar também uma pequena partição Linux desconhecida: **cancele qualquer pedido para formatá-la**.
+3. Grave a imagem `.img` com **balenaEtcher** (download oficial: https://etcher.balena.io/). **Não use Rufus**: esta é uma imagem de disco Linux embarcado para o R36S/A33, não uma mídia de instalação de PC; o Rufus pode recusá-la como “Imagem não suportada”.
+4. No balenaEtcher, selecione **Flash from file** e escolha o arquivo `.img` extraído.
+5. Em **Select target**, escolha cuidadosamente o microSD novo de 256 GB e confira a capacidade. O Etcher apagará todo o conteúdo do cartão.
+6. Clique em **Flash** e aguarde a gravação e a verificação terminarem. Não grave o arquivo `.img.gz`.
+7. Ejete com segurança pelo Windows. Se o Windows pedir para formatar alguma partição, clique em **Cancelar**.
+8. Com o console desligado, insira o cartão experimental e teste o boot.
+9. No primeiro boot, abra `System > Resize HOME Partition`, confirme `Do It` e aguarde a reinicialização. Esta etapa é indispensável: ela expande a partição FAT32 `HOME` para ocupar o espaço restante do cartão e deve deixá-la com mais de 230 GB em um microSD nominal de 256 GB. A ferramenta salva e restaura os arquivos existentes de HOME durante a operação.
+10. Depois do redimensionamento, desligue o console e ejete o cartão com segurança. Ao conectá-lo ao Windows, a partição `HOME` deverá aparecer com mais de 230 GB. O Windows pode mostrar também uma pequena partição Linux desconhecida: **cancele qualquer pedido para formatá-la**.
 
 A geometria inicial mantém a estrutura GoodLuckOS: reserva de bootloader, partição Linux a partir de 128 MiB e HOME a partir de 512 MiB. O utilitário `Resize HOME Partition` altera a tabela de partições no próprio cartão e estende a HOME FAT32 até o fim da capacidade detectada.
 
