@@ -79,6 +79,10 @@ NEED_RESIZE=0
 [ "$FREE_KB" -ge 8192 ] && NEED_RESIZE=1
 [ "$PART_SIZE_KB" -gt $((FS_SIZE_KB + 8192)) ] && NEED_RESIZE=1
 if [ "$NEED_RESIZE" -eq 0 ]; then
+    if [ "$DISK_KB" -ge 244140625 ] && [ "$FS_SIZE_KB" -lt 224609375 ]; then
+        log "ERROR: 256 GB-class card has no remaining partition space, but HOME is below 230 GB."
+        exit 1
+    fi
     log "HOME filesystem already fills its partition; no resize is necessary."
     exit 0
 fi
