@@ -1,0 +1,40 @@
+name: Validate GoodLuckOS workflow syntax
+
+on:
+  push:
+    branches:
+      - integration/ga36-suite-next
+    paths:
+      - ".github/workflows/rootfs-experimental.yml"
+      - ".github/workflows/validate-workflow-syntax.yml"
+      - "rootfs/**"
+      - "kernel/**"
+      - "home/**"
+      - "image/**"
+      - "docs/**"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse the release workflow and verify its job graph
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 - <<'PY'
+          import yaml
+          from pathlib import Path
+
+          path = Path(".github/workflows/rootfs-experimental.yml")
+          data = yaml.safe_load(path.read_text())
+          assert isinstance(data, dict), "workflow root must be a mapping"
+          jobs = data.get("jobs")
+          assert isinstance(jobs, dict) and jobs, "workflow must define jobs"
+          for name, job in jobs.items():
+              assert isinstance(job, dict), f"job {name} must be a mapping"
+              assert "steps" in job or "uses" in job, f"job {name} has no steps/uses"
+          print("Release workflow YAML parsed; jobs:", ", ".join(jobs))
+          PY
