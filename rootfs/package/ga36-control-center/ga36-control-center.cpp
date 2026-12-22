@@ -28,6 +28,7 @@ std::string readFile(const std::string& p) {
     std::ifstream f(p.c_str()); if(!f) return "";
     std::ostringstream o; o<<f.rdbuf(); return trim(o.str());
 }
+// Keep the UI responsive when the diagnostic report grows across repeated runs.
 std::string readTailFile(const std::string& p, std::size_t maxBytes) {
     std::ifstream f(p.c_str(), std::ios::binary);
     if (!f) return "";
