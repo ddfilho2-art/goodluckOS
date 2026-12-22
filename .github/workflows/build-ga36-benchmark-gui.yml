@@ -19,37 +19,40 @@ jobs:
       - name: Checkout project
         uses: actions/checkout@v4
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Set up ARMv7 emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
 
-      - name: Buildroot 2026.11 target toolchain and system libraries
-        working-directory: rootfs
+      - name: Compile ARMv7 hard-float GUI against ABI-compatible SDL2
         run: |
           set -euo pipefail
-          docker compose run --build --rm goodluck-builder bash -lc \
-            "/src/scripts/configure.sh && /src/scripts/build.sh"
-
-      - name: Compile GUI against the exact GoodLuckOS Buildroot sysroot
-        run: |
-          set -euo pipefail
-          SYSROOT="$GITHUB_WORKSPACE/rootfs/out/host/arm-buildroot-linux-gnueabihf/sysroot"
-          CXX="$GITHUB_WORKSPACE/rootfs/out/host/bin/arm-buildroot-linux-gnueabihf-g++"
-          SRC="$GITHUB_WORKSPACE/tools/ga36-benchmark-gui/src/ga36-benchmark-gui.cpp"
-          OUT="$GITHUB_WORKSPACE/dist/package/.local/bin/ga36-benchmark-gui"
-          test -x "$CXX"
-          test -s "$SYSROOT/usr/include/SDL2/SDL.h"
-          test -s "$SYSROOT/usr/include/SDL2/SDL_ttf.h"
-          mkdir -p "$(dirname "$OUT")"
-          "$CXX" --sysroot="$SYSROOT" -std=c++17 -O2 -Wall -Wextra \
-            -I"$SYSROOT/usr/include" "$SRC" \
-            -L"$SYSROOT/usr/lib" \
-            -Wl,-rpath-link,"$SYSROOT/usr/lib" \
-            -Wl,-rpath-link,"$SYSROOT/lib" \
-            -lSDL2 -lSDL2_ttf -pthread -o "$OUT"
-          file "$OUT"
-          readelf -h "$OUT" | grep -E 'Class:.*ELF32|Machine:.*ARM'
-          readelf -d "$OUT" | grep -E 'libSDL2|libstdc\+\+'
-          chmod 0755 "$OUT"
+          mkdir -p dist/package/.local/bin
+          docker run --rm --platform linux/arm/v7 \
+            -v "$GITHUB_WORKSPACE:/src" -w /src \
+            arm32v7/debian:bookworm-slim \
+            sh -ec '
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                build-essential libsdl2-dev libsdl2-ttf-dev binutils file
+              g++ -std=c++17 -O2 -Wall -Wextra \
+                -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard \
+                tools/ga36-benchmark-gui/src/ga36-benchmark-gui.cpp \
+                -lSDL2 -lSDL2_ttf -pthread \
+                -o dist/package/.local/bin/ga36-benchmark-gui
+              file dist/package/.local/bin/ga36-benchmark-gui
+              readelf -h dist/package/.local/bin/ga36-benchmark-gui | grep -E "Class:.*ELF32|Machine:.*ARM"
+              readelf -A dist/package/.local/bin/ga36-benchmark-gui | grep -E "Tag_CPU_arch|Tag_FP_arch"
+              readelf -d dist/package/.local/bin/ga36-benchmark-gui | grep NEEDED
+              readelf --version-info dist/package/.local/bin/ga36-benchmark-gui > /tmp/ga36-version-info.txt
+              glibc_max=$(grep -Eo "GLIBC_[0-9]+[.][0-9]+([.][0-9]+)?" /tmp/ga36-version-info.txt | sort -Vu | tail -1)
+              glibcxx_max=$(grep -Eo "GLIBCXX_[0-9]+[.][0-9]+([.][0-9]+)?" /tmp/ga36-version-info.txt | sort -Vu | tail -1)
+              echo "Maximum required GLIBC: \${glibc_max:-none}"
+              echo "Maximum required GLIBCXX: \${glibcxx_max:-none}"
+              test -z "$glibc_max" || test "$(printf "%s\n" "$glibc_max" GLIBC_2.44 | sort -Vu | tail -1)" = GLIBC_2.44
+              test -z "$glibcxx_max" || test "$(printf "%s\n" "$glibcxx_max" GLIBCXX_3.4.34 | sort -Vu | tail -1)" = GLIBCXX_3.4.34
+            '
+          chmod 0755 dist/package/.local/bin/ga36-benchmark-gui
 
       - name: Assemble HOME installer and source
         run: |
