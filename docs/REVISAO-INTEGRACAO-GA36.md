@@ -77,3 +77,8 @@ As tentativas #163 a #166 encerraram antes de criar jobs. Para não tratar esse 
 ## Preservação da versão de kernel
 
 A versão candidata foi alinhada ao kernel que já está funcionando no console: Linux v7.3.8. A comparação entre as árvores upstream v7.2.9 e v7.3.8 confirmou que `lima_devfreq.c`, `lima_devfreq.h` e `lima_drv.c` são idênticos, portanto o patch de telemetria Lima pode ser aplicado sem adaptação. Os patches MUSB e ASoC também são idênticos entre os ramos de recuperação e integração. O patch AXP20x foi substituído pela variante específica de v7.3.8, cujo contexto usa `regmap_set_bits`. O driver JD9366, driver do gamepad e DTS Panel 1 são idênticos aos da build de recuperação v7.3.8.
+
+
+### Métrica de CPU do vídeo
+
+O consumo de CPU passa a ser apresentado em duas escalas: percentual total normalizado pelo número de CPUs online (0–100%) e equivalente de núcleos (pode ultrapassar 100%). Isso evita interpretar 100% de um núcleo como 100% do processador inteiro em um A33 de quatro núcleos.

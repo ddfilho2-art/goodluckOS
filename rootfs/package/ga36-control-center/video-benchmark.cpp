@@ -60,7 +60,8 @@ std::string decoderFor(const std::string& mode) {
 bool writeResult(const std::string& path, const std::string& mode, const std::string& decoder,
                  int width, int height, long long expected, long long frames, long long dropped,
                  double elapsed, double fps, double maxGapMs, double cpuPercent,
-                 double temp, const std::string& result, const std::string& error) {
+                 double cpuCoreEqPercent, int cpuCores, double temp,
+                 const std::string& result, const std::string& error) {
     std::ofstream out(path.c_str(), std::ios::app);
     if (!out) return false;
     const double coverage = expected > 0 ? (100.0 * frames / expected) : -1.0;
@@ -72,7 +73,10 @@ bool writeResult(const std::string& path, const std::string& mode, const std::st
         << "\"coverage_percent\":" << coverage << ","
         << "\"dropped_estimate\":" << dropped << ","
         << "\"elapsed_seconds\":" << elapsed << ",\"fps\":" << fps << ","
-        << "\"max_gap_ms\":" << maxGapMs << ",\"cpu_percent\":" << cpuPercent << ","
+        << "\"max_gap_ms\":" << maxGapMs << ","
+        << "\"cpu_percent_total\":" << cpuPercent << ","
+        << "\"cpu_percent_core_equiv\":" << cpuCoreEqPercent << ","
+        << "\"cpu_cores\":" << cpuCores << ","
         << "\"temperature_c\":" << temp << ","
         << "\"result\":\"" << jsonEscape(result) << "\","
         << "\"error\":\"" << jsonEscape(error) << "\"}\n";
@@ -149,6 +153,8 @@ int main(int argc, char** argv) {
     }
     if (mode != "hardware" && mode != "software") mode = "hardware";
     const std::string decoder = decoderFor(mode);
+    const long onlineCores = sysconf(_SC_NPROCESSORS_ONLN);
+    const int cpuCores = onlineCores > 0 ? static_cast<int>(onlineCores) : 1;
     gst_init(NULL, NULL);
 
     SDL_Window* window = NULL;
@@ -156,21 +162,21 @@ int main(int argc, char** argv) {
     bool imguiReady = false;
     if (!headless) {
         if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
-            writeResult(output, mode, decoder, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, "FAIL", SDL_GetError());
+            writeResult(output, mode, decoder, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, cpuCores, -1, "FAIL", SDL_GetError());
             return 2;
         }
         window = SDL_CreateWindow(
             mode == "hardware" ? "GA36 - Video H.264 / Cedrus (hardware)" : "GA36 - Video H.264 / CPU (software)",
             SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 640, 480, SDL_WINDOW_SHOWN);
         if (!window) {
-            writeResult(output, mode, decoder, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, "FAIL", SDL_GetError());
+            writeResult(output, mode, decoder, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, cpuCores, -1, "FAIL", SDL_GetError());
             SDL_Quit();
             return 2;
         }
         renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
         if (!renderer) renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
         if (!renderer) {
-            writeResult(output, mode, decoder, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, "FAIL", SDL_GetError());
+            writeResult(output, mode, decoder, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, cpuCores, -1, "FAIL", SDL_GetError());
             SDL_DestroyWindow(window); SDL_Quit(); return 2;
         }
         IMGUI_CHECKVERSION();
@@ -184,7 +190,7 @@ int main(int argc, char** argv) {
         imguiReady = ImGui_ImplSDL2_InitForSDLRenderer(window, renderer) &&
                      ImGui_ImplSDLRenderer2_Init(renderer);
         if (!imguiReady) {
-            writeResult(output, mode, decoder, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, "FAIL", "Falha ao iniciar interface grafica");
+            writeResult(output, mode, decoder, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, cpuCores, -1, "FAIL", "Falha ao iniciar interface grafica");
             ImGui::DestroyContext(); SDL_DestroyRenderer(renderer); SDL_DestroyWindow(window); SDL_Quit(); return 2;
         }
     }
@@ -213,6 +219,7 @@ int main(int argc, char** argv) {
     double elapsed = 0.0;
     double fps = 0.0;
     double cpuPct = 0.0;
+    double cpuCoreEqPct = 0.0;
     double temp = -1.0;
     const auto testStart = Clock::now();
     const double cpuStart = processCpuSeconds();
@@ -375,7 +382,8 @@ int main(int argc, char** argv) {
 
     elapsed = std::chrono::duration<double>(Clock::now() - testStart).count();
     if (frames > 0 && elapsed > 0) fps = frames / elapsed;
-    cpuPct = elapsed > 0 ? std::min(400.0, std::max(0.0, (processCpuSeconds() - cpuStart) * 100.0 / elapsed)) : 0.0;
+    cpuCoreEqPct = elapsed > 0 ? std::min(100.0 * cpuCores, std::max(0.0, (processCpuSeconds() - cpuStart) * 100.0 / elapsed)) : 0.0;
+    cpuPct = std::min(100.0, cpuCoreEqPct / cpuCores);
     temp = temperatureC();
     long long estimatedDropped = std::max(droppedByPts, expected > frames ? expected - frames : 0LL);
     if (estimatedDropped < 0) estimatedDropped = 0;
@@ -389,7 +397,8 @@ int main(int argc, char** argv) {
         error = "Cobertura de quadros abaixo do minimo de 95% do esperado.";
     const std::string result = (!failed && eos && frames > 0 && coverageOk) ? "PASS" : "FAIL";
     const bool resultSaved = writeResult(output, mode, decoder, width, height, expected, frames, estimatedDropped,
-                                         elapsed, fps, maxGapMs, cpuPct, temp, result, error);
+                                         elapsed, fps, maxGapMs, cpuPct, cpuCoreEqPct, cpuCores,
+                                         temp, result, error);
     std::printf("VIDEO_MODE=%s\n", mode.c_str());
     std::printf("VIDEO_DECODER=%s\n", decoder.c_str());
     std::printf("VIDEO_RESULT=%s\n", result.c_str());
@@ -398,7 +407,9 @@ int main(int argc, char** argv) {
     std::printf("VIDEO_COVERAGE_PERCENT=%.2f\n", expected > 0 ? 100.0 * frames / expected : -1.0);
     std::printf("VIDEO_FPS=%.2f\n", fps);
     std::printf("VIDEO_DROPPED_ESTIMATE=%lld\n", estimatedDropped);
-    std::printf("VIDEO_CPU_PERCENT=%.2f\n", cpuPct);
+    std::printf("VIDEO_CPU_PERCENT_TOTAL=%.2f\n", cpuPct);
+    std::printf("VIDEO_CPU_CORE_EQUIV_PERCENT=%.2f\n", cpuCoreEqPct);
+    std::printf("VIDEO_CPU_CORES=%d\n", cpuCores);
     std::printf("VIDEO_TEMPERATURE_C=%.1f\n", temp);
     if (!error.empty()) std::printf("VIDEO_ERROR=%s\n", error.c_str());
     std::printf("VIDEO_RESULT_FILE=%s\n", resultSaved ? "SAVED" : "WRITE_FAILED");
