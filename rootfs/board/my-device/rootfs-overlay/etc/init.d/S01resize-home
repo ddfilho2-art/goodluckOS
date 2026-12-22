@@ -12,20 +12,14 @@ LED_PATH=/sys/class/leds/blue:status/brightness
 LOG=/var/log/resize-home.log
 HOME_UNMOUNTED=0
 
-is_number() {
-    case "$1" in ''|*[!0-9]*) return 1 ;; *) return 0 ;; esac
-}
+is_number() { case "$1" in ''|*[!0-9]*) return 1 ;; *) return 0 ;; esac; }
 log() {
     echo "$@" >> "$LOG"
     ( timeout 1 sh -c "echo \"\$1\" > \"$CONSOLE\"" _ "$*" ) 2>/dev/null &
 }
-
 : > "$LOG"
 log "-- resize-home (non-destructive FAT resize): $(date) --"
-if [ ! -e "$REQUEST_FLAG" ]; then
-    log "no request flag - nothing to do"
-    exit 0
-fi
+[ -e "$REQUEST_FLAG" ] || { log "no request flag - nothing to do"; exit 0; }
 cat "$REQUEST_FLAG" >> "$LOG" 2>/dev/null || true
 
 exit_handler() {
@@ -40,118 +34,100 @@ exit_handler() {
         fi
     fi
     if [ "$rc" -ne 0 ]; then
-        {
-            echo "result=failed"
-            echo "rc=$rc"
-            echo "time=$(date)"
-            echo "log=$LOG"
-        } > "$STATUS_FILE"
+        { echo "result=failed"; echo "rc=$rc"; echo "time=$(date)"; echo "log=$LOG"; } > "$STATUS_FILE"
         for i in 1 2 3 4 5; do
-            echo "1" > "$LED_PATH" 2>/dev/null
-            sleep 0.2
-            echo "0" > "$LED_PATH" 2>/dev/null
-            sleep 0.2
+            echo "1" > "$LED_PATH" 2>/dev/null; sleep 0.2
+            echo "0" > "$LED_PATH" 2>/dev/null; sleep 0.2
         done
     else
-        {
-            echo "result=success"
-            echo "time=$(date)"
-            echo "log=$LOG"
-        } > "$STATUS_FILE"
+        { echo "result=success"; echo "time=$(date)"; echo "log=$LOG"; } > "$STATUS_FILE"
         echo "0" > "$LED_PATH" 2>/dev/null
     fi
     exit "$rc"
 }
 trap exit_handler EXIT
 
+# Consume request to prevent reboot loops; GUI can request a retry after a failure.
 rm -f "$REQUEST_FLAG"
 sync
 echo "1" > "$LED_PATH" 2>/dev/null
-
-if ! command -v fatresize >/dev/null 2>&1; then
-    log "ERROR: fatresize is not installed; refusing to change the partition"
-    exit 1
-fi
-if ! mountpoint -q "$MOUNT_POINT"; then
-    log "ERROR: HOME is not mounted; refusing to resize an unknown device"
-    exit 1
-fi
+command -v fatresize >/dev/null 2>&1 || { log "ERROR: fatresize missing; no partition changes made."; exit 1; }
+mountpoint -q "$MOUNT_POINT" || { log "ERROR: HOME is not mounted; refusing to resize."; exit 1; }
 MOUNT_SOURCE=$(awk -v mp="$MOUNT_POINT" '$2 == mp { print $1; exit }' /proc/mounts)
-if [ "$MOUNT_SOURCE" != "$PART" ]; then
-    log "ERROR: $MOUNT_POINT is mounted from '$MOUNT_SOURCE', expected '$PART'"
-    exit 1
-fi
+[ "$MOUNT_SOURCE" = "$PART" ] || { log "ERROR: HOME source '$MOUNT_SOURCE' is not expected $PART."; exit 1; }
 
 DISK_SECTORS=$(cat /sys/class/block/mmcblk0/size 2>/dev/null)
 PART_SIZE=$(cat /sys/class/block/mmcblk0p2/size 2>/dev/null)
 PART_START=$(cat /sys/class/block/mmcblk0p2/start 2>/dev/null)
 SECTOR_SIZE=$(cat /sys/block/mmcblk0/queue/hw_sector_size 2>/dev/null)
-is_number "$DISK_SECTORS" || { log "ERROR: invalid disk size"; exit 1; }
-is_number "$PART_SIZE" || { log "ERROR: invalid HOME partition size"; exit 1; }
-is_number "$PART_START" || { log "ERROR: invalid HOME partition start"; exit 1; }
+is_number "$DISK_SECTORS" && is_number "$PART_SIZE" && is_number "$PART_START" || { log "ERROR: invalid disk geometry."; exit 1; }
 is_number "$SECTOR_SIZE" || SECTOR_SIZE=512
+[ "$SECTOR_SIZE" -eq 512 ] || { log "ERROR: unsupported sector size $SECTOR_SIZE."; exit 1; }
 
-PART_SIZE_KB=$((PART_SIZE * SECTOR_SIZE / 1024))
-FS_SIZE_KB=$(df -k "$MOUNT_POINT" | awk 'NR==2 {print $2}')
-is_number "$FS_SIZE_KB" || FS_SIZE_KB=0
+# SD sectors are 512 bytes. Divide before arithmetic to avoid 32-bit overflow.
+DISK_KB=$((DISK_SECTORS / 2))
+PART_SIZE_KB=$((PART_SIZE / 2))
 PART_END=$((PART_START + PART_SIZE - 1))
 FREE_SECTORS=$((DISK_SECTORS - PART_END - 1))
-FREE_KB=$((FREE_SECTORS * SECTOR_SIZE / 1024))
-DISK_BYTES=$((DISK_SECTORS * SECTOR_SIZE))
-log "disk=\${DISK_BYTES} bytes, HOME partition=\${PART_SIZE_KB}KB, filesystem=\${FS_SIZE_KB}KB, unallocated=\${FREE_KB}KB"
+[ "$FREE_SECTORS" -ge 0 ] || { log "ERROR: HOME partition extends beyond card."; exit 1; }
+FREE_KB=$((FREE_SECTORS / 2))
+FS_SIZE_KB=$(df -k "$MOUNT_POINT" | awk 'NR==2 {print $2}')
+is_number "$FS_SIZE_KB" || { log "ERROR: could not read HOME filesystem size."; exit 1; }
+log "disk=${DISK_KB}KB; partition=${PART_SIZE_KB}KB; filesystem=${FS_SIZE_KB}KB; unallocated=${FREE_KB}KB."
 
-if [ "$FREE_KB" -lt 8192 ]; then
-    log "HOME already occupies the available card space; no resize needed"
+NEED_RESIZE=0
+[ "$FREE_KB" -ge 8192 ] && NEED_RESIZE=1
+[ "$PART_SIZE_KB" -gt $((FS_SIZE_KB + 8192)) ] && NEED_RESIZE=1
+if [ "$NEED_RESIZE" -eq 0 ]; then
+    log "HOME filesystem already fills its partition; no resize is necessary."
     exit 0
 fi
 
-log "unmounting HOME before non-destructive resize"
+log "Unmounting HOME before resizing."
 if ! umount "$MOUNT_POINT" >>"$LOG" 2>&1; then
-    log "ERROR: could not unmount HOME; no resize was attempted"
+    log "ERROR: HOME is busy; no resize was attempted."
     exit 1
 fi
 HOME_UNMOUNTED=1
 
-log "running fatresize to grow partition and FAT32 filesystem in place"
-if ! fatresize -f -p -s max -n "$PART_NUM" "$PART" >>"$LOG" 2>&1; then
-    log "ERROR: fatresize failed; HOME was not reformatted"
+# The device argument is already the partition (/dev/mmcblk0p2). -n is only
+# for disk-image/loop/ram inputs and must not be passed for a real partition.
+log "Running fatresize in-place on $PART; no mkfs, tar backup or file restore."
+if ! fatresize -f -p -s max "$PART" >>"$LOG" 2>&1; then
+    log "ERROR: fatresize failed; HOME was not reformatted."
     exit 1
 fi
-
 sync
 blockdev --flushbufs "$DISK" 2>>"$LOG" || true
 partx -u --nr "$PART_NUM" "$DISK" >>"$LOG" 2>&1 || true
 sync
 
 NEW_PART_SIZE=$(cat /sys/class/block/mmcblk0p2/size 2>/dev/null)
-is_number "$NEW_PART_SIZE" || { log "ERROR: could not verify the resized partition"; exit 1; }
-if [ "$NEW_PART_SIZE" -le "$PART_SIZE" ]; then
-    log "ERROR: partition table was not refreshed by the kernel; HOME has not been formatted"
+is_number "$NEW_PART_SIZE" || { log "ERROR: cannot verify new partition geometry."; exit 1; }
+if [ "$FREE_KB" -ge 8192 ] && [ "$NEW_PART_SIZE" -le "$PART_SIZE" ]; then
+    log "ERROR: partition did not grow in kernel view; HOME was not formatted."
     exit 1
 fi
 
-log "mounting resized HOME using its fstab entry"
+log "Mounting resized HOME from fstab."
 if ! mount "$MOUNT_POINT" >>"$LOG" 2>&1; then
-    log "ERROR: could not mount the resized HOME filesystem"
+    log "ERROR: could not mount resized HOME."
     exit 1
 fi
 HOME_UNMOUNTED=0
-
 MOUNTED_KB=$(df -k "$MOUNT_POINT" | awk 'NR==2 {print $2}')
-is_number "$MOUNTED_KB" || { log "ERROR: could not verify mounted HOME capacity"; exit 1; }
-MOUNTED_BYTES=$((MOUNTED_KB * 1024))
-log "verified HOME filesystem: \${MOUNTED_KB}KB (\${MOUNTED_BYTES} bytes)"
-
-if [ "$DISK_BYTES" -ge 250000000000 ] && [ "$MOUNTED_BYTES" -lt 230000000000 ]; then
-    log "ERROR: HOME is mounted, but capacity is below the 230 GB requirement"
-    exit 1
-fi
+is_number "$MOUNTED_KB" || { log "ERROR: cannot verify mounted HOME capacity."; exit 1; }
 if [ "$MOUNTED_KB" -le "$FS_SIZE_KB" ]; then
-    log "ERROR: filesystem capacity did not increase after resize"
+    log "ERROR: FAT32 filesystem capacity did not increase."
     exit 1
 fi
 
+# 256 GB decimal card: require at least 230 GB decimal available to Windows.
+if [ "$DISK_KB" -ge 244140625 ] && [ "$MOUNTED_KB" -lt 224609375 ]; then
+    log "ERROR: HOME mounted, but capacity is below 230 GB decimal."
+    exit 1
+fi
 sync
 blockdev --flushbufs "$PART" 2>>"$LOG" || true
-log "done: HOME expanded in place; no mkfs, backup archive or file restore was used"
+log "SUCCESS: HOME expanded in place; all existing files were preserved."
 exit 0
