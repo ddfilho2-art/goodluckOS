@@ -1,13 +1,15 @@
-# GA36 Control Center — baseline e integração
+# GoodLuckOS GA36-MB A33 Gecko / Panel 1 — diário de integração
 
-## Sequência de validação
+## Sequência de desenvolvimento e validação
 
-A integração é construída em duas etapas de validação sem alterar o cartão original:
+O baseline de hardware já foi estabelecido pelos testes e relatórios anteriores. Não é necessário instalar ou executar o GA36 Control Center no sistema atual para repetir informações que já conhecemos.
 
-1. Instalar apenas o overlay HOME de baseline no sistema atualmente em uso.
-2. Executar a bateria gráfica no menu System > GA36 Control Center e guardar `/home/player/GA36-diagnostics.txt`.
-3. Somente depois da captura baseline, instalar a imagem integrada A33 Gecko / Panel 1.
-4. Repetir a mesma bateria para comparar os resultados.
+1. Integrar as melhorias diretamente na imagem Panel 1, preservando o kernel funcional Linux 7.3.8.
+2. Validar código, dependências, arquitetura ARMv7, permissões, scripts, arquivos e conteúdo das partições pela compilação automatizada.
+3. Corrigir falhas encontradas e recompilar o conjunto integrado, sem ciclos de teste manual por componente.
+4. Solicitar uma ação física somente quando houver uma dúvida nova que não possa ser resolvida por inspeção do código ou CI — por exemplo, confirmação real de LCD, áudio, controles, aceleração Mali-400 ou Cedrus no console.
+
+O cartão original de 64 GB permanece fora de todos os procedimentos. O cartão de teste de 256 GB será usado somente quando a imagem estiver liberada.
 
 ## O que a bateria registra
 
@@ -27,7 +29,7 @@ O aplicativo é gráfico e permanece aberto durante a bateria. Não abre termina
 
 ## Artefatos da compilação
 
-O fluxo gera dois artefatos separados: um instalador HOME de baseline (sem decodificador GStreamer) e o HOME completo da imagem Panel 1 (com teste H.264/Cedrus e OpenH264). Os dois usam o mesmo aplicativo, o mesmo probe EGL/GLES e o mesmo relatório para permitir comparação direta.
+O fluxo gera o HOME completo da imagem Panel 1, incluindo o Control Center, os probes EGL/GLES, o benchmark de GPU e os testes H.264/Cedrus e OpenH264. Não é produzido nem exigido um instalador de baseline para o sistema antigo: os dados já conhecidos não serão coletados novamente.
 
 
 ### Correção FAT32/HOME sem permissões de execução
@@ -91,3 +93,8 @@ A revisão identificou que a rotina anterior ampliava a partição, executava `m
 A implementação foi substituída por `fatresize` (libparted), que amplia a partição FAT16/FAT32 e o sistema de arquivos em lugar, sem formatar HOME. O init valida que /home/player esteja montado a partir de /dev/mmcblk0p2, desmonta a partição, executa o redimensionamento, atualiza a tabela de partições no kernel, remonta por fstab e confere a capacidade final. Em cartão nominal de 256 GB, a rotina só declara sucesso se HOME expuser pelo menos 230 GB decimais. Se houver falha após a desmontagem, tenta disponibilizar o filesystem existente somente para leitura; nunca cria um FAT novo.
 
 A compilação passa a incluir parted + fatresize, com verificações estáticas para impedir o retorno acidental de mkfs, tar ou sfdisk à rotina. A nova compilação e a verificação do artefato ainda precisam concluir antes de liberar a imagem para gravação.
+
+
+### Eliminação da coleta redundante de baseline — 22/12/2026
+
+A etapa de instalar o pacote HOME de baseline e executar o Control Center no sistema antigo foi removida do fluxo de trabalho. O build gera somente o HOME que será integrado à imagem final. O Control Center permanece disponível na imagem como ferramenta opcional de manutenção, mas não é pré-requisito de instalação nem será usado para repetir o inventário já conhecido.

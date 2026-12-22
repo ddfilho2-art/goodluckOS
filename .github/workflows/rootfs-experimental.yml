@@ -216,45 +216,11 @@ jobs:
           grep -qx 'height=480' home/out/GA36-VIDEO-TEST-INFO.txt
           grep -qx 'pix_fmt=yuv420p' home/out/GA36-VIDEO-TEST-INFO.txt
           grep -qx 'r_frame_rate=30/1' home/out/GA36-VIDEO-TEST-INFO.txt
-      - name: Create a HOME-only installer for the current-system baseline
-        run: |
-          set -euo pipefail
-          BASE="$RUNNER_TEMP/ga36-baseline-installer"
-          mkdir -p "$BASE/.local/share/applications" "$BASE/.local/share/ga36-control-center"
-          cp home/overlay/.local/share/applications/ga36-control-center.puppy "$BASE/.local/share/applications/"
-          cp -a home/overlay/.local/share/ga36-control-center/. "$BASE/.local/share/ga36-control-center/"
-          rm -f "$BASE/.local/share/ga36-control-center/ga36-video-benchmark"
-          rm -f "$BASE/.local/share/ga36-control-center/media/ga36-test-480p30.mp4"
-          cat > "$BASE/LEIA-ME.txt" <<'TXT'
-          GA36 CONTROL CENTER — INSTALADOR DE BASELINE
-
-          OBJETIVO
-          Registrar o estado do GoodLuckOS que ja esta instalado, antes de trocar kernel ou rootfs.
-
-          INSTALACAO (SEM TERMINAL)
-          1. Ligue o console atual e desligue normalmente.
-          2. Retire o microSD e conecte-o ao Windows.
-          3. Abra a particao HOME.
-          4. Extraia o conteudo deste ZIP diretamente na raiz de HOME.
-          5. Extraia mesclando somente .local/share/applications/ga36-control-center.puppy e .local/share/ga36-control-center. Outros arquivos pessoais de HOME nao fazem parte deste ZIP.
-          6. Ejete o microSD com seguranca no Windows e recoloque-o no console.
-          7. Ligue o GoodLuckOS. Abra System > GA36 Control Center.
-          8. Na aba Diagnostico, pressione EXECUTAR DIAGNOSTICO COMPLETO.
-
-          RESULTADO
-          O TXT sera gravado em /home/player/GA36-diagnostics.txt, na raiz da particao HOME.
-          O baseline nao instala nem substitui kernel, rootfs, Mesa, drivers ou frequencias. Como HOME e FAT32, os binarios sao preparados automaticamente em /tmp antes da execucao.
-          Testes que dependem de componentes ausentes no sistema atual serao marcados como SKIP.
-          O cartao original de 64 GB nao deve ser utilizado para este procedimento.
-          TXT
-          (cd "$BASE" && zip -qr "$GITHUB_WORKSPACE/home/out/GA36-Control-Center-Baseline-HOME.zip" .local LEIA-ME.txt)
-          test -s home/out/GA36-Control-Center-Baseline-HOME.zip
       - uses: actions/upload-artifact@v4
         with:
           name: a33-panel1-home
           path: |
             home/out/home.tar
-            home/out/GA36-Control-Center-Baseline-HOME.zip
             home/out/GA36-VIDEO-TEST-INFO.txt
           if-no-files-found: error
           retention-days: 30
