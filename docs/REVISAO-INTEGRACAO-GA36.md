@@ -39,6 +39,7 @@ Também verifica a cadeia de instalação:
 - O Control Center enumera todos os nós DRM, inclusive render nodes.
 - A prévia de relatório é limitada ao trecho final para não sobrecarregar a interface.
 - A revisão dos artefatos confere os plugins GStreamer no rootfs, a arquitetura ARM dos binários, o perfil do vídeo e os arquivos dentro do HOME.
+- A telemetria Lima também fecha a janela de contagem antes do suspend e reinicia a base temporal após o resume, inclusive quando o dispositivo não tem tabela OPP.
 - A construção da imagem verifica também o conteúdo já gravado nas duas partições, e não apenas os arquivos de entrada do empacotamento.
 
 ## 4. Baseline e comparação

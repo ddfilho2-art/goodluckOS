@@ -583,20 +583,24 @@ diff --git a/drivers/gpu/drm/lima/lima_devfreq.c b/drivers/gpu/drm/lima/lima_dev
 +{
 +	unsigned long irqflags;
 +
++	spin_lock_irqsave(&devfreq->lock, irqflags);
++	lima_devfreq_reset(devfreq);
++	spin_unlock_irqrestore(&devfreq->lock, irqflags);
++
 +	if (!devfreq->devfreq)
 +		return 0;
-+
-+	spin_lock_irqsave(&devfreq->lock, irqflags);
-+
-+	lima_devfreq_reset(devfreq);
-+
-+	spin_unlock_irqrestore(&devfreq->lock, irqflags);
 +
 +	return devfreq_resume_device(devfreq->devfreq);
 +}
 +
 +int lima_devfreq_suspend(struct lima_devfreq *devfreq)
 +{
++	unsigned long irqflags;
++
++	spin_lock_irqsave(&devfreq->lock, irqflags);
++	lima_devfreq_update_utilization(devfreq);
++	spin_unlock_irqrestore(&devfreq->lock, irqflags);
++
 +	if (!devfreq->devfreq)
 +		return 0;
 +
