@@ -23,7 +23,11 @@ jobs:
         run: |
           set -euo pipefail
           sudo dpkg --add-architecture armhf
-          sudo sed -i '/^Architectures:/s/amd64/amd64 armhf/' /etc/apt/sources.list.d/ubuntu.sources
+          printf '%s\n' \
+            'deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble main restricted universe multiverse' \
+            'deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble-updates main restricted universe multiverse' \
+            'deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble-security main restricted universe multiverse' \
+            | sudo tee /etc/apt/sources.list.d/armhf-ports.list >/dev/null
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             g++-arm-linux-gnueabihf libsdl2-dev:armhf libsdl2-ttf-dev:armhf binutils-arm-linux-gnueabihf file
@@ -43,8 +47,8 @@ jobs:
           arm-linux-gnueabihf-readelf --version-info dist/package/.local/bin/ga36-benchmark-gui > /tmp/ga36-version-info.txt
           glibc_max=$(grep -Eo 'GLIBC_[0-9]+[.][0-9]+([.][0-9]+)?' /tmp/ga36-version-info.txt | sort -Vu | tail -1 || true)
           glibcxx_max=$(grep -Eo 'GLIBCXX_[0-9]+[.][0-9]+([.][0-9]+)?' /tmp/ga36-version-info.txt | sort -Vu | tail -1 || true)
-          echo "Maximum required GLIBC: \${glibc_max:-none}"
-          echo "Maximum required GLIBCXX: \${glibcxx_max:-none}"
+          echo "Maximum required GLIBC: ${glibc_max:-none}"
+          echo "Maximum required GLIBCXX: ${glibcxx_max:-none}"
           test -z "$glibc_max" || test "$(printf '%s\n' "$glibc_max" GLIBC_2.44 | sort -Vu | tail -1)" = GLIBC_2.44
           test -z "$glibcxx_max" || test "$(printf '%s\n' "$glibcxx_max" GLIBCXX_3.4.34 | sort -Vu | tail -1)" = GLIBCXX_3.4.34
           chmod 0755 dist/package/.local/bin/ga36-benchmark-gui
