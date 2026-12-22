@@ -32,3 +32,7 @@ O fluxo gera dois artefatos separados: um instalador HOME de baseline (sem decod
 
 ### Correção FAT32/HOME sem permissões de execução
 A partição HOME é VFAT montada com `umask=022`, portanto binários nela não mantêm bit executável. O launcher gráfico, o benchmark GPU, o probe EGL e o benchmark de vídeo agora são copiados para `/tmp` (tmpfs executável) antes de iniciar. Scripts de shell em HOME são invocados explicitamente por `/bin/sh`. A entrada `.puppy` não define `TERMINAL`, pois o parser trata qualquer campo não vazio — inclusive `TERMINAL=0` — como modo terminal.
+
+
+### Progresso real na interface
+O arquivo diagnostics-progress.txt transporta percentual + etapa. A interface lê esse estado para atualizar a barra; as etapas SKIP também avançam o progresso e a conclusão chega a 100%, sem barra fixa enganosa.

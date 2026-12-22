@@ -373,10 +373,28 @@ bool diagnosticsPage(pid_t& diagnosticsPid, int lastExit) {
         }
     } else {
         ImGui::TextDisabled("DIAGNOSTICO EM EXECUCAO");
-        ImGui::ProgressBar(0.5f, ImVec2(-1, 12), "");
     }
-    const std::string progress = readFile("/home/player/.local/share/ga36-control-center/diagnostics-progress.txt");
-    value("ETAPA ATUAL", progress.empty() ? (diagnosticsPid > 0 ? "Preparando..." : "Aguardando execucao") : progress);
+    const std::string progressFile = readFile("/home/player/.local/share/ga36-control-center/diagnostics-progress.txt");
+    std::string progressText = progressFile;
+    float progressFraction = 0.0f;
+    if (!progressFile.empty()) {
+        const std::string::size_type separator = progressFile.find('|');
+        if (separator != std::string::npos) {
+            const std::string percentText = progressFile.substr(0, separator);
+            char* end = NULL;
+            const float percent = std::strtof(percentText.c_str(), &end);
+            if (end != percentText.c_str()) {
+                progressFraction = std::max(0.0f, std::min(1.0f, percent / 100.0f));
+            }
+            progressText = progressFile.substr(separator + 1);
+        }
+    }
+    if (diagnosticsPid > 0 || !progressFile.empty()) {
+        char progressLabel[16];
+        std::snprintf(progressLabel, sizeof(progressLabel), "%.0f%%", progressFraction * 100.0f);
+        ImGui::ProgressBar(progressFraction, ImVec2(-1, 12), progressLabel);
+    }
+    value("ETAPA ATUAL", progressText.empty() ? (diagnosticsPid > 0 ? "Preparando..." : "Aguardando execucao") : progressText);
     if (diagnosticsPid <= 0 && lastExit >= 0) {
         value("ULTIMA EXECUCAO", lastExit == 0 ? "Concluida; verifique o resumo no arquivo TXT." : "Finalizou com erro de execucao. O relatorio registra a etapa.");
     }

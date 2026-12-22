@@ -13,6 +13,7 @@ PASS=0
 FAIL=0
 SKIP=0
 STAGE=0
+TOTAL_STAGES=5
 
 mkdir -p "$LOGDIR" || exit 2
 umask 077
@@ -29,7 +30,12 @@ else
 fi
 
 progress() {
-    printf '%s\n' "$1" > "$PROGRESS.tmp" && mv -f "$PROGRESS.tmp" "$PROGRESS"
+    message="$1"
+    case "$message" in
+        CONCLUIDO*) percent=100 ;;
+        *) percent=$((STAGE * 100 / TOTAL_STAGES)) ;;
+    esac
+    printf '%s|%s\n' "$percent" "$message" > "$PROGRESS.tmp" && mv -f "$PROGRESS.tmp" "$PROGRESS"
 }
 section() {
     printf '\n============================================================\n%s\n============================================================\n' "$1" >> "$REPORT"
@@ -63,7 +69,9 @@ run_stage() {
 skip_stage() {
     name="$1"
     reason="$2"
+    STAGE=$((STAGE + 1))
     SKIP=$((SKIP + 1))
+    progress "ETAPA $STAGE: $name (SKIP)"
     section "$name"
     printf 'STATUS=SKIP — %s\n' "$reason" >> "$REPORT"
 }
