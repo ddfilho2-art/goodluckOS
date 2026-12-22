@@ -12,6 +12,7 @@
 #include <sstream>
 #include <string>
 #include <sys/statvfs.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <sys/utsname.h>
 #include <unistd.h>
@@ -291,11 +292,33 @@ void gpuPage(const SDL_RendererInfo& ri) {
     value("OPENGL / EGL", "Renderer, API e precisao de shader sao confirmados pelo teste EGL independente; o backend SDL, isoladamente, nao prova Lima.");
 }
 
+std::string copyExecutableToTmp(const std::string& source, const std::string& prefix) {
+    static unsigned int sequence = 0;
+    std::ifstream in(source.c_str(), std::ios::binary);
+    if (!in) return "";
+    std::ostringstream name;
+    name << "/tmp/" << prefix << "-" << getpid() << "-" << (++sequence);
+    const std::string target = name.str();
+    std::ofstream out(target.c_str(), std::ios::binary | std::ios::trunc);
+    if (!out) return "";
+    out << in.rdbuf();
+    out.close();
+    if (!out.good() || chmod(target.c_str(), 0755) != 0) {
+        unlink(target.c_str());
+        return "";
+    }
+    return target;
+}
+
 bool launchGpuBenchmark(const char *level,const char *seconds) {
     const pid_t pid=fork();
     if(pid<0)return false;
     if(pid==0) {
-        execl("/home/player/.local/share/ga36-control-center/ga36-gpu-benchmark","ga36-gpu-benchmark","--level",level,
+        const std::string executable = copyExecutableToTmp(
+            "/home/player/.local/share/ga36-control-center/ga36-gpu-benchmark",
+            "ga36-gpu-benchmark");
+        if (executable.empty()) _exit(126);
+        execl(executable.c_str(),"ga36-gpu-benchmark","--level",level,
               "--seconds",seconds,"--output",
               "/home/player/.local/share/ga36-control-center/gpu-results.jsonl",
               (char*)NULL);
@@ -343,7 +366,7 @@ bool diagnosticsPage(pid_t& diagnosticsPid, int lastExit) {
         if (ImGui::Button("EXECUTAR DIAGNOSTICO COMPLETO", ImVec2(-1, 42))) {
             diagnosticsPid = fork();
             if (diagnosticsPid == 0) {
-                execl("/home/player/.local/share/ga36-control-center/ga36-diagnostics-suite.sh", "ga36-diagnostics-suite.sh", (char*)NULL);
+                execl("/bin/sh", "sh", "/home/player/.local/share/ga36-control-center/ga36-diagnostics-suite.sh", (char*)NULL);
                 _exit(127);
             }
             if (diagnosticsPid > 0) started = true;

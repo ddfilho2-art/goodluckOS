@@ -167,10 +167,10 @@ system_snapshot() {
 run_stage "Inventario inicial do sistema" system_snapshot
 
 GPU_BEFORE="$(read_gpu_counters 2>/dev/null || true)"
-if [ -x "$APPDIR/run-egl-probes.sh" ] && [ -x "$APPDIR/egl-gles-probe" ]; then
+if [ -r "$APPDIR/run-egl-probes.sh" ] && [ -r "$APPDIR/egl-gles-probe" ]; then
     run_stage "EGL/GLES Lima, Softpipe, shader alpha, precisao FP16/highp e desenho off-screen" \
         env PROBE="$APPDIR/egl-gles-probe" MESA_PREFIX="$MESA_PREFIX" \
-        "$APPDIR/run-egl-probes.sh" --headless "$LOGDIR/egl-probe-$RUN_ID.txt"
+        /bin/sh "$APPDIR/run-egl-probes.sh" --headless "$LOGDIR/egl-probe-$RUN_ID.txt"
     if [ -s "$LOGDIR/egl-probe-$RUN_ID.txt" ]; then
         section "SAIDA DETALHADA DO PROBE EGL/GLES"
         cat "$LOGDIR/egl-probe-$RUN_ID.txt" >> "$REPORT"
@@ -200,11 +200,19 @@ else
     echo "STATUS=NAO DISPONIVEL — atributo gpu_utilization ausente; isso e esperado no baseline ou em kernel sem o patch." >> "$REPORT"
 fi
 
-if [ -x "$APPDIR/ga36-video-benchmark" ] && [ -s "$VIDEO" ]; then
-    run_stage "Decodificacao H.264 via V4L2 stateless / Cedrus" \
-        "$APPDIR/ga36-video-benchmark" --mode hardware --headless --input "$VIDEO" --output "$APPDIR/video-results.jsonl"
-    run_stage "Decodificacao H.264 via OpenH264 / CPU" \
-        "$APPDIR/ga36-video-benchmark" --mode software --headless --input "$VIDEO" --output "$APPDIR/video-results.jsonl"
+if [ -r "$APPDIR/ga36-video-benchmark" ] && [ -s "$VIDEO" ]; then
+    VIDEO_BIN_TMP="/tmp/ga36-video-benchmark-$RUN_ID"
+    if cp "$APPDIR/ga36-video-benchmark" "$VIDEO_BIN_TMP" && chmod 0755 "$VIDEO_BIN_TMP"; then
+        run_stage "Decodificacao H.264 via V4L2 stateless / Cedrus" \
+            "$VIDEO_BIN_TMP" --mode hardware --headless --input "$VIDEO" --output "$APPDIR/video-results.jsonl"
+        run_stage "Decodificacao H.264 via OpenH264 / CPU" \
+            "$VIDEO_BIN_TMP" --mode software --headless --input "$VIDEO" --output "$APPDIR/video-results.jsonl"
+        rm -f "$VIDEO_BIN_TMP"
+    else
+        FAIL=$((FAIL + 1))
+        section "VIDEO H.264"
+        echo "STATUS=FAIL — nao foi possivel copiar o executavel para /tmp (particao HOME nao executa binarios)." >> "$REPORT"
+    fi
 else
     skip_stage "VIDEO H.264" "benchmark GStreamer ou video de teste ausente; o baseline nao instala dependencias de video novas"
 fi

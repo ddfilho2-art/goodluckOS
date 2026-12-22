@@ -28,3 +28,10 @@ O aplicativo é gráfico e permanece aberto durante a bateria. Não abre termina
 ## Artefatos da compilação
 
 O fluxo gera dois artefatos separados: um instalador HOME de baseline (sem decodificador GStreamer) e o HOME completo da imagem Panel 1 (com teste H.264/Cedrus e OpenH264). Os dois usam o mesmo aplicativo, o mesmo probe EGL/GLES e o mesmo relatório para permitir comparação direta.
+
+
+## Particularidade da partição HOME
+
+A partição HOME do GA36 é VFAT/FAT32 e usa máscara de permissões `umask=022`. Por isso, os arquivos ELF e scripts copiados pelo Windows não podem depender do bit executável. O launcher copia o executável do Control Center para `/tmp`, e os probes/benchmarks auxiliares fazem o mesmo antes de rodar. Os scripts em HOME são chamados por `/bin/sh`. Isso é intencional: não requer terminal nem alteração de permissões no cartão.
+
+O ZIP de baseline contém somente a entrada do GA36 Control Center e sua pasta de aplicação. Ele não inclui nem substitui outros diretórios `.local`, configurações do RetroArch ou dados do usuário.

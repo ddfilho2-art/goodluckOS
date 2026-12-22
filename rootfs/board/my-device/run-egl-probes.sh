@@ -11,7 +11,14 @@ elif [ -d /opt/goodluckos-gpu/current/usr/lib ]; then
 else
     PREFIX=/usr
 fi
-PROBE=${PROBE:-"$SCRIPT_DIR/egl-gles-probe"}
+PROBE_SOURCE=${PROBE:-"$SCRIPT_DIR/egl-gles-probe"}
+PROBE_RUNTIME="$(mktemp /tmp/ga36-egl-gles-probe.XXXXXX)" || exit 2
+if ! cp "$PROBE_SOURCE" "$PROBE_RUNTIME" || ! chmod 0755 "$PROBE_RUNTIME"; then
+    echo "ERROR=unable to stage EGL probe in /tmp (HOME may be FAT/noexec)" >&2
+    exit 2
+fi
+PROBE="$PROBE_RUNTIME"
+trap 'rm -f "$PROBE_RUNTIME"' EXIT
 HEADLESS=0
 REQUESTED_NODE=${1:-}
 if [ "$REQUESTED_NODE" = "--headless" ]; then
@@ -85,8 +92,11 @@ try_lima() {
 }
 
 if [ "$HEADLESS" -eq 1 ]; then
-    # Render-only mode allows diagnostics to run while the Control Center stays open.
-    if [ -e /dev/dri/renderD128 ]; then
+    # Try the display-side KMSRO node without opening a scanout window.
+    if [ -e /dev/dri/card1 ]; then
+        try_lima /dev/dri/card1 surfaceless "LIMA KMSRO / CARD1 / GBM SURFACELESS" && LIMA_PASS=1
+    fi
+    if [ "$LIMA_PASS" -ne 1 ] && [ -e /dev/dri/renderD128 ]; then
         try_lima /dev/dri/renderD128 surfaceless "LIMA GBM / RENDER NODE / SURFACELESS" && LIMA_PASS=1
     fi
     if [ "$LIMA_PASS" -ne 1 ] && [ -e /dev/dri/card0 ]; then

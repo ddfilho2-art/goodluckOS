@@ -48,6 +48,10 @@ jobs:
           sh -n rootfs/board/my-device/retroarch-softpipe.sh
           sh -n home/overlay/.local/share/ga36-control-center/launch.sh
           sh -n home/overlay/.local/share/ga36-control-center/ga36-diagnostics-suite.sh
+          ! grep -q '^TERMINAL=' home/overlay/.local/share/applications/ga36-control-center.puppy
+          grep -Fq 'RUNTIME="/tmp/ga36-control-center-$"' home/overlay/.local/share/ga36-control-center/launch.sh
+          grep -Fq 'VIDEO_BIN_TMP="/tmp/ga36-video-benchmark-$RUN_ID"' home/overlay/.local/share/ga36-control-center/ga36-diagnostics-suite.sh
+          grep -Fq 'PROBE_RUNTIME="$(mktemp /tmp/ga36-egl-gles-probe.XXXXXX)"' rootfs/board/my-device/run-egl-probes.sh
           sh -n rootfs/package/libretro-cores/patch-dosbox-rule.sh
           sh -n rootfs/package/libretro-cores/tests/test-patch-dosbox-rule.sh
           sh -n rootfs/package/libretro-cores/prepare-dosbox-source.sh
@@ -138,6 +142,7 @@ jobs:
           assert "CONFIG_GA36MB_GAMEPAD=y" in cfg
           assert "CONFIG_MEDIA_SUPPORT=y" in cfg
           assert "CONFIG_MEDIA_CONTROLLER=y" in cfg
+          assert "CONFIG_RESET_CONTROLLER=y" in cfg
           assert "CONFIG_VIDEO_SUNXI_CEDRUS=y" in cfg
           print("A33 Panel 1 kernel, Lima Kconfig and DTB validated")
           PY
@@ -184,12 +189,18 @@ jobs:
           test -s home/out/home.tar
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,width,height,pix_fmt,r_frame_rate \
             -of default=noprint_wrappers=1 "$APP/media/ga36-test-480p30.mp4" > home/out/GA36-VIDEO-TEST-INFO.txt
+          grep -qx 'codec_name=h264' home/out/GA36-VIDEO-TEST-INFO.txt
+          grep -qx 'width=640' home/out/GA36-VIDEO-TEST-INFO.txt
+          grep -qx 'height=480' home/out/GA36-VIDEO-TEST-INFO.txt
+          grep -qx 'pix_fmt=yuv420p' home/out/GA36-VIDEO-TEST-INFO.txt
+          grep -qx 'r_frame_rate=30/1' home/out/GA36-VIDEO-TEST-INFO.txt
       - name: Create a HOME-only installer for the current-system baseline
         run: |
           set -euo pipefail
           BASE="$RUNNER_TEMP/ga36-baseline-installer"
-          mkdir -p "$BASE"
-          cp -a home/overlay/.local "$BASE/.local"
+          mkdir -p "$BASE/.local/share/applications" "$BASE/.local/share/ga36-control-center"
+          cp home/overlay/.local/share/applications/ga36-control-center.puppy "$BASE/.local/share/applications/"
+          cp -a home/overlay/.local/share/ga36-control-center/. "$BASE/.local/share/ga36-control-center/"
           rm -f "$BASE/.local/share/ga36-control-center/ga36-video-benchmark"
           rm -f "$BASE/.local/share/ga36-control-center/media/ga36-test-480p30.mp4"
           cat > "$BASE/LEIA-ME.txt" <<'TXT'
@@ -203,14 +214,14 @@ jobs:
           2. Retire o microSD e conecte-o ao Windows.
           3. Abra a particao HOME.
           4. Extraia o conteudo deste ZIP diretamente na raiz de HOME.
-          5. Quando o Windows perguntar, mescle a pasta .local. NAO apague nem substitua outras pastas.
+          5. Extraia mesclando somente .local/share/applications/ga36-control-center.puppy e .local/share/ga36-control-center. Outros arquivos pessoais de HOME nao fazem parte deste ZIP.
           6. Ejete o microSD com seguranca no Windows e recoloque-o no console.
           7. Ligue o GoodLuckOS. Abra System > GA36 Control Center.
           8. Na aba Diagnostico, pressione EXECUTAR DIAGNOSTICO COMPLETO.
 
           RESULTADO
           O TXT sera gravado em /home/player/GA36-diagnostics.txt, na raiz da particao HOME.
-          O baseline nao instala nem substitui kernel, rootfs, Mesa, drivers ou frequencias.
+          O baseline nao instala nem substitui kernel, rootfs, Mesa, drivers ou frequencias. Como HOME e FAT32, os binarios sao preparados automaticamente em /tmp antes da execucao.
           Testes que dependem de componentes ausentes no sistema atual serao marcados como SKIP.
           O cartao original de 64 GB nao deve ser utilizado para este procedimento.
           TXT

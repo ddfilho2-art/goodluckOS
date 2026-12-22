@@ -61,6 +61,7 @@ RUN ./scripts/config --enable CONFIG_ARM_APPENDED_DTB && \
     ./scripts/config --enable CONFIG_DRM_FBDEV_EMULATION && \
     ./scripts/config --enable CONFIG_FB && \
     ./scripts/config --enable CONFIG_DRM_LIMA && \
+    ./scripts/config --enable CONFIG_RESET_CONTROLLER && \
     ./scripts/config --enable CONFIG_MEDIA_SUPPORT && \
     ./scripts/config --enable CONFIG_MEDIA_PLATFORM_SUPPORT && \
     ./scripts/config --enable CONFIG_VIDEO_DEV && \

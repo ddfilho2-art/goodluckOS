@@ -23,9 +23,11 @@ if [ -f "$APPDIR/lib/libimgui.so" ]; then
     export LD_LIBRARY_PATH
 fi
 
-if [ ! -x "$APPDIR/ga36-control-center" ]; then
-    echo "ERROR: executable not found or not executable: $APPDIR/ga36-control-center"
-    exit 127
+SOURCE="$APPDIR/ga36-control-center"
+RUNTIME="/tmp/ga36-control-center-$$"
+if [ ! -r "$SOURCE" ] || ! cp "$SOURCE" "$RUNTIME" || ! chmod 0755 "$RUNTIME"; then
+    echo "ERROR: nao foi possivel preparar o aplicativo em /tmp."
+    exit 126
 fi
 
-exec "$APPDIR/ga36-control-center" "$@"
+exec "$RUNTIME" "$@"

@@ -213,7 +213,7 @@ static int test_shader_regressions(void) {
     return split_ok;
 }
 
-static void run_offscreen_render_probe(void) {
+static int run_offscreen_render_probe(void) {
     static const char *vertex_source =
         "attribute vec2 aPos; uniform float uOffset;"
         "void main(){ gl_Position=vec4(aPos.x+uOffset,aPos.y,0.0,1.0); }";
@@ -227,6 +227,7 @@ static void run_offscreen_render_probe(void) {
     GLuint fs=compile_test_shader(GL_FRAGMENT_SHADER,fragment_source);
     GLuint program=0, texture=0, fbo=0;
     unsigned long long draws=0;
+    int passed=0;
     if (!vs || !fs) goto finish;
     program=glCreateProgram();
     glAttachShader(program,vs);
@@ -236,7 +237,7 @@ static void run_offscreen_render_probe(void) {
     {
         GLint linked=GL_FALSE;
         glGetProgramiv(program,GL_LINK_STATUS,&linked);
-        if (!linked) goto finish;
+        if (!linked) { fprintf(stderr, "OFFSCREEN_SHADER_LINK=FAIL\n"); goto finish; }
     }
     glGenTextures(1,&texture);
     glBindTexture(GL_TEXTURE_2D,texture);
@@ -248,7 +249,7 @@ static void run_offscreen_render_probe(void) {
     glGenFramebuffers(1,&fbo);
     glBindFramebuffer(GL_FRAMEBUFFER,fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,texture,0);
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) goto finish;
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) { fprintf(stderr, "OFFSCREEN_FBO=FAIL\n"); goto finish; }
     glViewport(0,0,128,128);
     glUseProgram(program);
     glEnableVertexAttribArray(0);
@@ -273,7 +274,10 @@ static void run_offscreen_render_probe(void) {
         printf("OFFSCREEN_DRAW_CALLS=%llu\n",draws);
         printf("OFFSCREEN_DURATION_SECONDS=%.3f\n",elapsed);
         printf("OFFSCREEN_DRAWS_PER_SECOND=%.2f\n",elapsed>0?draws/elapsed:0.0);
-        printf("OFFSCREEN_BENCHMARK_RESULT=%s\n",glGetError()==GL_NO_ERROR?"PASS":"FAIL");
+        GLenum error=glGetError();
+        passed=(error==GL_NO_ERROR);
+        printf("OFFSCREEN_GL_ERROR=0x%04x\n",error);
+        printf("OFFSCREEN_BENCHMARK_RESULT=%s\n",passed?"PASS":"FAIL");
     }
 finish:
     glBindFramebuffer(GL_FRAMEBUFFER,0);
@@ -282,6 +286,8 @@ finish:
     if (program) glDeleteProgram(program);
     if (vs) glDeleteShader(vs);
     if (fs) glDeleteShader(fs);
+    if (!passed) printf("OFFSCREEN_BENCHMARK_RESULT=FAIL\n");
+    return passed;
 }
 
 int main(int argc, char **argv) {
@@ -428,7 +434,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "ERROR=shader regression test failed\n");
         goto done;
     }
-    run_offscreen_render_probe();
+    if (!run_offscreen_render_probe()) { fprintf(stderr, "ERROR=offscreen render probe failed\n"); goto done; }
     if (mode == MODE_GBM_WINDOW) {
         if (!eglSwapBuffers(dpy, surface)) { fail_egl("eglSwapBuffers(GBM)"); goto done; }
         printf("GBM_SWAP_BUFFERS=PASS\n");
