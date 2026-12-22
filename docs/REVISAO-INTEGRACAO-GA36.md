@@ -61,3 +61,8 @@ A imagem integrada usa o mesmo aplicativo e probe EGL, adicionando o benchmark d
 A compilação não prova aceleração Mali-400, estabilidade do painel, áudio, controles ou decodificação Cedrus real. Esses pontos exigem execução no console. A HOME do cartão nominal de 256 GB é expandida no primeiro boot pela ferramenta gráfica; o README deve continuar destacando essa etapa para atingir mais de 230 GB acessíveis no Windows.
 
 **Estado durante a revisão:** o job de kernel do run #162 terminou com sucesso; o job Buildroot ainda estava em execução. Nenhum teste físico foi declarado aprovado.
+
+
+## Nota de validação do workflow
+
+A asserção de duração do clipe foi corrigida para manter a etapa YAML válida. A próxima execução deve validar novamente os jobs completos de Buildroot, kernel, HOME e imagem; não considerar as tentativas sem jobs como aprovação.
