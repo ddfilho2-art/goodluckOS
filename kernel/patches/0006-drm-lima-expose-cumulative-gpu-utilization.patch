@@ -1,68 +1,365 @@
 From: GoodLuckOS
 Subject: [PATCH] drm/lima: expose cumulative GPU utilization counters
 
-Lima already accounts for busy and idle time for its devfreq governor, but
-the governor resets those counters every polling interval. Keep a second,
-cumulative pair of counters under the existing spinlock and expose a
-read-only sysfs attribute on the Lima platform device.
-
-The attribute reports nanoseconds spent executing scheduled GP/PP work and
-the total observed wall time. Userspace can sample two readings and compute
-an interval utilization percentage without interfering with devfreq's
-50 ms sampling window. The counters are global to the GPU, not per-process
-or per-engine.
-
-Keep accounting enabled even when the optional devfreq OPP table is absent.
-The scheduler's busy/idle hooks remain the source of truth; no clock,
-voltage, governor, or OPP policy is changed.
+Keep cumulative GP/PP busy and idle time separately from the devfreq
+polling window, and expose the values through a read-only platform
+device sysfs attribute. This works even when the optional OPP table
+is absent. The counters describe total GPU activity, not processes.
 
 diff --git a/drivers/gpu/drm/lima/lima_devfreq.h b/drivers/gpu/drm/lima/lima_devfreq.h
-index 000000000000..111111111111 100644
 --- a/drivers/gpu/drm/lima/lima_devfreq.h
 +++ b/drivers/gpu/drm/lima/lima_devfreq.h
-@@ -21,11 +21,15 @@ struct lima_devfreq {
- 
- 	ktime_t busy_time;
- 	ktime_t idle_time;
-+	ktime_t cumulative_busy_time;
-+	ktime_t cumulative_idle_time;
- 	ktime_t time_last_update;
- 	int busy_count;
-+	bool sysfs_created;
- 	/*
+@@ -1,42 +1,44 @@
+-/* SPDX-License-Identifier: GPL-2.0 */
+-/* Copyright 2020 Martin Blumenstingl <martin.blumenstingl@googlemail.com> */
+-
+-#ifndef __LIMA_DEVFREQ_H__
+-#define __LIMA_DEVFREQ_H__
+-
+-#include <linux/devfreq.h>
+-#include <linux/spinlock.h>
+-#include <linux/ktime.h>
+-
+-struct devfreq;
+-struct thermal_cooling_device;
+-
+-struct lima_device;
+-
+-struct lima_devfreq {
+-	struct devfreq *devfreq;
+-	struct thermal_cooling_device *cooling;
+-	struct devfreq_simple_ondemand_data gov_data;
+-
+-	ktime_t busy_time;
+-	ktime_t idle_time;
+-	ktime_t time_last_update;
+-	int busy_count;
+-	/*
 -	 * Protect busy_time, idle_time, time_last_update and busy_count
 -	 * because these can be updated concurrently, for example by the GP
 -	 * and PP interrupts.
+-	 */
+-	spinlock_t lock;
+-};
+-
+-int lima_devfreq_init(struct lima_device *ldev);
+-void lima_devfreq_fini(struct lima_device *ldev);
+-
+-void lima_devfreq_record_busy(struct lima_devfreq *devfreq);
+-void lima_devfreq_record_idle(struct lima_devfreq *devfreq);
+-
+-int lima_devfreq_resume(struct lima_devfreq *devfreq);
+-int lima_devfreq_suspend(struct lima_devfreq *devfreq);
+-
+-#endif
++/* SPDX-License-Identifier: GPL-2.0 */
++/* Copyright 2020 Martin Blumenstingl <martin.blumenstingl@googlemail.com> */
++
++#ifndef __LIMA_DEVFREQ_H__
++#define __LIMA_DEVFREQ_H__
++
++#include <linux/devfreq.h>
++#include <linux/spinlock.h>
++#include <linux/ktime.h>
++
++struct devfreq;
++struct thermal_cooling_device;
++
++struct lima_device;
++
++struct lima_devfreq {
++	struct devfreq *devfreq;
++	struct thermal_cooling_device *cooling;
++	struct devfreq_simple_ondemand_data gov_data;
++
++	ktime_t busy_time;
++	ktime_t idle_time;
++	ktime_t cumulative_busy_time;
++	ktime_t cumulative_idle_time;
++	ktime_t time_last_update;
++	int busy_count;
++	bool sysfs_created;
++	/*
 +	 * Protect all time counters and busy_count because these can be
 +	 * updated concurrently, for example by the GP and PP interrupts.
- 	 */
- 	spinlock_t lock;
- };
++	 */
++	spinlock_t lock;
++};
++
++int lima_devfreq_init(struct lima_device *ldev);
++void lima_devfreq_fini(struct lima_device *ldev);
++
++void lima_devfreq_record_busy(struct lima_devfreq *devfreq);
++void lima_devfreq_record_idle(struct lima_devfreq *devfreq);
++
++int lima_devfreq_resume(struct lima_devfreq *devfreq);
++int lima_devfreq_suspend(struct lima_devfreq *devfreq);
++
++#endif
+
 diff --git a/drivers/gpu/drm/lima/lima_devfreq.c b/drivers/gpu/drm/lima/lima_devfreq.c
-index 000000000000..111111111111 100644
 --- a/drivers/gpu/drm/lima/lima_devfreq.c
 +++ b/drivers/gpu/drm/lima/lima_devfreq.c
-@@ -12,6 +12,7 @@
- #include <linux/platform_device.h>
- #include <linux/pm_opp.h>
- #include <linux/property.h>
-+#include <linux/sysfs.h>
- 
- #include "lima_device.h"
- #include "lima_devfreq.h"
-@@ -19,11 +20,34 @@ static void lima_devfreq_update_utilization(struct lima_devfreq *devfreq)
- {
- 	ktime_t now, last;
-+	ktime_t delta;
- 
- 	now = ktime_get();
- 	last = devfreq->time_last_update;
-+	delta = ktime_sub(now, last);
- 
+@@ -1,232 +1,269 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Copyright 2020 Martin Blumenstingl <martin.blumenstingl@googlemail.com>
+- *
+- * Based on panfrost_devfreq.c:
+- *   Copyright 2019 Collabora ltd.
+- */
+-#include <linux/clk.h>
+-#include <linux/devfreq.h>
+-#include <linux/devfreq_cooling.h>
+-#include <linux/device.h>
+-#include <linux/platform_device.h>
+-#include <linux/pm_opp.h>
+-#include <linux/property.h>
+-
+-#include "lima_device.h"
+-#include "lima_devfreq.h"
+-
+-static void lima_devfreq_update_utilization(struct lima_devfreq *devfreq)
+-{
+-	ktime_t now, last;
+-
+-	now = ktime_get();
+-	last = devfreq->time_last_update;
+-
 -	if (devfreq->busy_count > 0)
 -		devfreq->busy_time += ktime_sub(now, last);
 -	else
 -		devfreq->idle_time += ktime_sub(now, last);
+-
+-	devfreq->time_last_update = now;
+-}
+-
+-static int lima_devfreq_target(struct device *dev, unsigned long *freq,
+-			       u32 flags)
+-{
+-	struct dev_pm_opp *opp;
+-
+-	opp = devfreq_recommended_opp(dev, freq, flags);
+-	if (IS_ERR(opp))
+-		return PTR_ERR(opp);
+-	dev_pm_opp_put(opp);
+-
+-	return dev_pm_opp_set_rate(dev, *freq);
+-}
+-
+-static void lima_devfreq_reset(struct lima_devfreq *devfreq)
+-{
+-	devfreq->busy_time = 0;
+-	devfreq->idle_time = 0;
+-	devfreq->time_last_update = ktime_get();
+-}
+-
+-static int lima_devfreq_get_dev_status(struct device *dev,
+-				       struct devfreq_dev_status *status)
+-{
+-	struct lima_device *ldev = dev_get_drvdata(dev);
+-	struct lima_devfreq *devfreq = &ldev->devfreq;
+-	unsigned long irqflags;
+-
+-	status->current_frequency = clk_get_rate(ldev->clk_gpu);
+-
+-	spin_lock_irqsave(&devfreq->lock, irqflags);
+-
+-	lima_devfreq_update_utilization(devfreq);
+-
+-	status->total_time = ktime_to_ns(ktime_add(devfreq->busy_time,
+-						   devfreq->idle_time));
+-	status->busy_time = ktime_to_ns(devfreq->busy_time);
+-
+-	lima_devfreq_reset(devfreq);
+-
+-	spin_unlock_irqrestore(&devfreq->lock, irqflags);
+-
+-	dev_dbg(ldev->dev, "busy %lu total %lu %lu %% freq %lu MHz\n",
+-		status->busy_time, status->total_time,
+-		status->busy_time / (status->total_time / 100),
+-		status->current_frequency / 1000 / 1000);
+-
+-	return 0;
+-}
+-
+-static struct devfreq_dev_profile lima_devfreq_profile = {
+-	.timer = DEVFREQ_TIMER_DELAYED,
+-	.polling_ms = 50, /* ~3 frames */
+-	.target = lima_devfreq_target,
+-	.get_dev_status = lima_devfreq_get_dev_status,
+-};
+-
+-void lima_devfreq_fini(struct lima_device *ldev)
+-{
+-	struct lima_devfreq *devfreq = &ldev->devfreq;
+-
+-	if (devfreq->cooling) {
+-		devfreq_cooling_unregister(devfreq->cooling);
+-		devfreq->cooling = NULL;
+-	}
+-
+-	if (devfreq->devfreq) {
+-		devm_devfreq_remove_device(ldev->dev, devfreq->devfreq);
+-		devfreq->devfreq = NULL;
+-	}
+-}
+-
+-int lima_devfreq_init(struct lima_device *ldev)
+-{
+-	struct thermal_cooling_device *cooling;
+-	struct device *dev = ldev->dev;
+-	struct devfreq *devfreq;
+-	struct lima_devfreq *ldevfreq = &ldev->devfreq;
+-	struct dev_pm_opp *opp;
+-	unsigned long cur_freq;
+-	int ret;
+-	const char *regulator_names[] = { "mali", NULL };
+-
+-	if (!device_property_present(dev, "operating-points-v2"))
+-		/* Optional, continue without devfreq */
+-		return 0;
+-
+-	spin_lock_init(&ldevfreq->lock);
+-
+-	/*
+-	 * clkname is set separately so it is not affected by the optional
+-	 * regulator setting which may return error.
+-	 */
+-	ret = devm_pm_opp_set_clkname(dev, "core");
+-	if (ret)
+-		return ret;
+-
+-	ret = devm_pm_opp_set_regulators(dev, regulator_names);
+-	if (ret) {
+-		/* Continue if the optional regulator is missing */
+-		if (ret != -ENODEV)
+-			return ret;
+-	}
+-
+-	ret = devm_pm_opp_of_add_table(dev);
+-	if (ret)
+-		return ret;
+-
+-	lima_devfreq_reset(ldevfreq);
+-
+-	cur_freq = clk_get_rate(ldev->clk_gpu);
+-
+-	opp = devfreq_recommended_opp(dev, &cur_freq, 0);
+-	if (IS_ERR(opp))
+-		return PTR_ERR(opp);
+-
+-	lima_devfreq_profile.initial_freq = cur_freq;
+-	dev_pm_opp_put(opp);
+-
+-	/*
+-	 * Setup default thresholds for the simple_ondemand governor.
+-	 * The values are chosen based on experiments.
+-	 */
+-	ldevfreq->gov_data.upthreshold = 30;
+-	ldevfreq->gov_data.downdifferential = 5;
+-
+-	devfreq = devm_devfreq_add_device(dev, &lima_devfreq_profile,
+-					  DEVFREQ_GOV_SIMPLE_ONDEMAND,
+-					  &ldevfreq->gov_data);
+-	if (IS_ERR(devfreq)) {
+-		dev_err(dev, "Couldn't initialize GPU devfreq\n");
+-		return PTR_ERR(devfreq);
+-	}
+-
+-	ldevfreq->devfreq = devfreq;
+-
+-	cooling = of_devfreq_cooling_register(dev->of_node, devfreq);
+-	if (IS_ERR(cooling))
+-		dev_info(dev, "Failed to register cooling device\n");
+-	else
+-		ldevfreq->cooling = cooling;
+-
+-	return 0;
+-}
+-
+-void lima_devfreq_record_busy(struct lima_devfreq *devfreq)
+-{
+-	unsigned long irqflags;
+-
+-	if (!devfreq->devfreq)
+-		return;
+-
+-	spin_lock_irqsave(&devfreq->lock, irqflags);
+-
+-	lima_devfreq_update_utilization(devfreq);
+-
+-	devfreq->busy_count++;
+-
+-	spin_unlock_irqrestore(&devfreq->lock, irqflags);
+-}
+-
+-void lima_devfreq_record_idle(struct lima_devfreq *devfreq)
+-{
+-	unsigned long irqflags;
+-
+-	if (!devfreq->devfreq)
+-		return;
+-
+-	spin_lock_irqsave(&devfreq->lock, irqflags);
+-
+-	lima_devfreq_update_utilization(devfreq);
+-
+-	WARN_ON(--devfreq->busy_count < 0);
+-
+-	spin_unlock_irqrestore(&devfreq->lock, irqflags);
+-}
+-
+-int lima_devfreq_resume(struct lima_devfreq *devfreq)
+-{
+-	unsigned long irqflags;
+-
+-	if (!devfreq->devfreq)
+-		return 0;
+-
+-	spin_lock_irqsave(&devfreq->lock, irqflags);
+-
+-	lima_devfreq_reset(devfreq);
+-
+-	spin_unlock_irqrestore(&devfreq->lock, irqflags);
+-
+-	return devfreq_resume_device(devfreq->devfreq);
+-}
+-
+-int lima_devfreq_suspend(struct lima_devfreq *devfreq)
+-{
+-	if (!devfreq->devfreq)
+-		return 0;
+-
+-	return devfreq_suspend_device(devfreq->devfreq);
+-}
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Copyright 2020 Martin Blumenstingl <martin.blumenstingl@googlemail.com>
++ *
++ * Based on panfrost_devfreq.c:
++ *   Copyright 2019 Collabora ltd.
++ */
++#include <linux/clk.h>
++#include <linux/devfreq.h>
++#include <linux/devfreq_cooling.h>
++#include <linux/device.h>
++#include <linux/platform_device.h>
++#include <linux/pm_opp.h>
++#include <linux/property.h>
++#include <linux/sysfs.h>
++
++#include "lima_device.h"
++#include "lima_devfreq.h"
++
++static void lima_devfreq_update_utilization(struct lima_devfreq *devfreq)
++{
++	ktime_t now, last, delta;
++
++	now = ktime_get();
++	last = devfreq->time_last_update;
++	delta = ktime_sub(now, last);
++
 +	if (devfreq->busy_count > 0) {
 +		devfreq->busy_time += delta;
 +		devfreq->cumulative_busy_time += delta;
@@ -70,51 +367,117 @@ index 000000000000..111111111111 100644
 +		devfreq->idle_time += delta;
 +		devfreq->cumulative_idle_time += delta;
 +	}
- 
- 	devfreq->time_last_update = now;
- }
- 
++
++	devfreq->time_last_update = now;
++}
++
 +static ssize_t gpu_utilization_show(struct device *dev,
 +				    struct device_attribute *attr, char *buf)
 +{
 +	struct lima_device *ldev = dev_get_drvdata(dev);
 +	struct lima_devfreq *devfreq = &ldev->devfreq;
-+	ktime_t busy, total;
++	ktime_t busy, idle;
 +	unsigned long irqflags;
 +
 +	spin_lock_irqsave(&devfreq->lock, irqflags);
 +	lima_devfreq_update_utilization(devfreq);
 +	busy = devfreq->cumulative_busy_time;
-+	total = ktime_add(busy, devfreq->cumulative_idle_time);
++	idle = devfreq->cumulative_idle_time;
 +	spin_unlock_irqrestore(&devfreq->lock, irqflags);
 +
 +	return sysfs_emit(buf, "busy_ns=%lld total_ns=%lld\n",
 +			  (long long)ktime_to_ns(busy),
-+			  (long long)ktime_to_ns(total));
++			  (long long)ktime_to_ns(ktime_add(busy, idle)));
 +}
 +static DEVICE_ATTR_RO(gpu_utilization);
 +
- static int lima_devfreq_target(struct device *dev, unsigned long *freq,
- 			       u32 flags)
- {
-@@ -73,6 +97,9 @@ static struct devfreq_dev_profile lima_devfreq_profile = {
- void lima_devfreq_fini(struct lima_device *ldev)
- {
- 	struct lima_devfreq *devfreq = &ldev->devfreq;
- 
-+	if (devfreq->sysfs_created)
-+		device_remove_file(ldev->dev, &dev_attr_gpu_utilization);
-+	devfreq->sysfs_created = false;
++static int lima_devfreq_target(struct device *dev, unsigned long *freq,
++			       u32 flags)
++{
++	struct dev_pm_opp *opp;
 +
- 	if (devfreq->cooling) {
- 		devfreq_cooling_unregister(devfreq->cooling);
- 		devfreq->cooling = NULL;
-@@ -97,9 +124,18 @@ int lima_devfreq_init(struct lima_device *ldev)
- 	int ret;
- 	const char *regulator_names[] = { "mali", NULL };
- 
--	if (!device_property_present(dev, "operating-points-v2"))
--		/* Optional, continue without devfreq */
++	opp = devfreq_recommended_opp(dev, freq, flags);
++	if (IS_ERR(opp))
++		return PTR_ERR(opp);
++	dev_pm_opp_put(opp);
++
++	return dev_pm_opp_set_rate(dev, *freq);
++}
++
++static void lima_devfreq_reset(struct lima_devfreq *devfreq)
++{
++	devfreq->busy_time = 0;
++	devfreq->idle_time = 0;
++	devfreq->time_last_update = ktime_get();
++}
++
++static int lima_devfreq_get_dev_status(struct device *dev,
++				       struct devfreq_dev_status *status)
++{
++	struct lima_device *ldev = dev_get_drvdata(dev);
++	struct lima_devfreq *devfreq = &ldev->devfreq;
++	unsigned long irqflags;
++
++	status->current_frequency = clk_get_rate(ldev->clk_gpu);
++
++	spin_lock_irqsave(&devfreq->lock, irqflags);
++
++	lima_devfreq_update_utilization(devfreq);
++
++	status->total_time = ktime_to_ns(ktime_add(devfreq->busy_time,
++						   devfreq->idle_time));
++	status->busy_time = ktime_to_ns(devfreq->busy_time);
++
++	lima_devfreq_reset(devfreq);
++
++	spin_unlock_irqrestore(&devfreq->lock, irqflags);
++
++	dev_dbg(ldev->dev, "busy %lu total %lu %lu %% freq %lu MHz\n",
++		status->busy_time, status->total_time,
++		status->busy_time / (status->total_time / 100),
++		status->current_frequency / 1000 / 1000);
++
++	return 0;
++}
++
++static struct devfreq_dev_profile lima_devfreq_profile = {
++	.timer = DEVFREQ_TIMER_DELAYED,
++	.polling_ms = 50, /* ~3 frames */
++	.target = lima_devfreq_target,
++	.get_dev_status = lima_devfreq_get_dev_status,
++};
++
++void lima_devfreq_fini(struct lima_device *ldev)
++{
++	struct lima_devfreq *devfreq = &ldev->devfreq;
++
++	if (devfreq->sysfs_created) {
++		device_remove_file(ldev->dev, &dev_attr_gpu_utilization);
++		devfreq->sysfs_created = false;
++	}
++
++	if (devfreq->cooling) {
++		devfreq_cooling_unregister(devfreq->cooling);
++		devfreq->cooling = NULL;
++	}
++
++	if (devfreq->devfreq) {
++		devm_devfreq_remove_device(ldev->dev, devfreq->devfreq);
++		devfreq->devfreq = NULL;
++	}
++}
++
++int lima_devfreq_init(struct lima_device *ldev)
++{
++	struct thermal_cooling_device *cooling;
++	struct device *dev = ldev->dev;
++	struct devfreq *devfreq;
++	struct lima_devfreq *ldevfreq = &ldev->devfreq;
++	struct dev_pm_opp *opp;
++	unsigned long cur_freq;
++	int ret;
++	const char *regulator_names[] = { "mali", NULL };
++
 +	spin_lock_init(&ldevfreq->lock);
 +	ldevfreq->cumulative_busy_time = 0;
 +	ldevfreq->cumulative_idle_time = 0;
@@ -127,43 +490,115 @@ index 000000000000..111111111111 100644
 +		else
 +			ldevfreq->sysfs_created = true;
 +
- 		return 0;
--
--	spin_lock_init(&ldevfreq->lock);
++		return 0;
 +	}
- 
- 	/*
- 	 * clkname is set separately so it is not affected by the optional
-@@ -151,6 +187,12 @@ int lima_devfreq_init(struct lima_device *ldev)
- 	else
- 		ldevfreq->cooling = cooling;
- 
++
++	/*
++	 * clkname is set separately so it is not affected by the optional
++	 * regulator setting which may return error.
++	 */
++	ret = devm_pm_opp_set_clkname(dev, "core");
++	if (ret)
++		return ret;
++
++	ret = devm_pm_opp_set_regulators(dev, regulator_names);
++	if (ret) {
++		/* Continue if the optional regulator is missing */
++		if (ret != -ENODEV)
++			return ret;
++	}
++
++	ret = devm_pm_opp_of_add_table(dev);
++	if (ret)
++		return ret;
++
++	cur_freq = clk_get_rate(ldev->clk_gpu);
++
++	opp = devfreq_recommended_opp(dev, &cur_freq, 0);
++	if (IS_ERR(opp))
++		return PTR_ERR(opp);
++
++	lima_devfreq_profile.initial_freq = cur_freq;
++	dev_pm_opp_put(opp);
++
++	/*
++	 * Setup default thresholds for the simple_ondemand governor.
++	 * The values are chosen based on experiments.
++	 */
++	ldevfreq->gov_data.upthreshold = 30;
++	ldevfreq->gov_data.downdifferential = 5;
++
++	devfreq = devm_devfreq_add_device(dev, &lima_devfreq_profile,
++					  DEVFREQ_GOV_SIMPLE_ONDEMAND,
++					  &ldevfreq->gov_data);
++	if (IS_ERR(devfreq)) {
++		dev_err(dev, "Couldn't initialize GPU devfreq\n");
++		return PTR_ERR(devfreq);
++	}
++
++	ldevfreq->devfreq = devfreq;
++
++	cooling = of_devfreq_cooling_register(dev->of_node, devfreq);
++	if (IS_ERR(cooling))
++		dev_info(dev, "Failed to register cooling device\n");
++	else
++		ldevfreq->cooling = cooling;
++
 +	ret = device_create_file(dev, &dev_attr_gpu_utilization);
 +	if (ret)
 +		dev_warn(dev, "failed to create GPU utilization sysfs file\n");
 +	else
 +		ldevfreq->sysfs_created = true;
 +
- 	return 0;
- }
- 
-@@ -159,9 +201,6 @@ void lima_devfreq_record_busy(struct lima_devfreq *devfreq)
- {
- 	unsigned long irqflags;
- 
--	if (!devfreq->devfreq)
--		return;
--
- 	spin_lock_irqsave(&devfreq->lock, irqflags);
- 
- 	lima_devfreq_update_utilization(devfreq);
-@@ -174,9 +213,6 @@ void lima_devfreq_record_idle(struct lima_devfreq *devfreq)
- {
- 	unsigned long irqflags;
- 
--	if (!devfreq->devfreq)
--		return;
--
- 	spin_lock_irqsave(&devfreq->lock, irqflags);
- 
- 	lima_devfreq_update_utilization(devfreq);
++	return 0;
++}
++
++void lima_devfreq_record_busy(struct lima_devfreq *devfreq)
++{
++	unsigned long irqflags;
++
++	spin_lock_irqsave(&devfreq->lock, irqflags);
++
++	lima_devfreq_update_utilization(devfreq);
++
++	devfreq->busy_count++;
++
++	spin_unlock_irqrestore(&devfreq->lock, irqflags);
++}
++
++void lima_devfreq_record_idle(struct lima_devfreq *devfreq)
++{
++	unsigned long irqflags;
++
++	spin_lock_irqsave(&devfreq->lock, irqflags);
++
++	lima_devfreq_update_utilization(devfreq);
++
++	WARN_ON(--devfreq->busy_count < 0);
++
++	spin_unlock_irqrestore(&devfreq->lock, irqflags);
++}
++
++int lima_devfreq_resume(struct lima_devfreq *devfreq)
++{
++	unsigned long irqflags;
++
++	if (!devfreq->devfreq)
++		return 0;
++
++	spin_lock_irqsave(&devfreq->lock, irqflags);
++
++	lima_devfreq_reset(devfreq);
++
++	spin_unlock_irqrestore(&devfreq->lock, irqflags);
++
++	return devfreq_resume_device(devfreq->devfreq);
++}
++
++int lima_devfreq_suspend(struct lima_devfreq *devfreq)
++{
++	if (!devfreq->devfreq)
++		return 0;
++
++	return devfreq_suspend_device(devfreq->devfreq);
++}
