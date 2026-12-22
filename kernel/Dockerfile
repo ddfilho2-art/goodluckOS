@@ -61,6 +61,16 @@ RUN ./scripts/config --enable CONFIG_ARM_APPENDED_DTB && \
     ./scripts/config --enable CONFIG_DRM_FBDEV_EMULATION && \
     ./scripts/config --enable CONFIG_FB && \
     ./scripts/config --enable CONFIG_DRM_LIMA && \
+    ./scripts/config --enable CONFIG_MEDIA_SUPPORT && \
+    ./scripts/config --enable CONFIG_MEDIA_PLATFORM_SUPPORT && \
+    ./scripts/config --enable CONFIG_VIDEO_DEV && \
+    ./scripts/config --enable CONFIG_MEDIA_CONTROLLER && \
+    ./scripts/config --enable CONFIG_STAGING_MEDIA && \
+    ./scripts/config --enable CONFIG_VIDEO_SUNXI && \
+    ./scripts/config --enable CONFIG_VIDEO_SUNXI_CEDRUS && \
+    ./scripts/config --enable CONFIG_V4L2_MEM2MEM_DEV && \
+    ./scripts/config --enable CONFIG_VIDEOBUF2_DMA_CONTIG && \
+    ./scripts/config --enable CONFIG_SUNXI_SRAM && \
     ./scripts/config --enable CONFIG_USB && \
     ./scripts/config --enable CONFIG_USB_EHCI_HCD && \
     ./scripts/config --enable CONFIG_USB_EHCI_HCD_PLATFORM && \

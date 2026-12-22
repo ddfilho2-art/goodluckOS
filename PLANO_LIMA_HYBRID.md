@@ -159,3 +159,39 @@ Decisão:
 6. Medir em condições idênticas (renderer, resolução, VSync, duração, temperatura e estado do cache) antes/depois de cada patch.
 
 Nenhum destes passos requer aumentar clock, tensão, DRAM ou reservar 96 MiB de CMA. Esses ajustes continuam fora de escopo até a cadeia gráfica estável e medidas comparáveis.
+
+
+## 2026-12-22 — Baseline comparável e suíte GA36 integrada
+
+### Objetivo
+Registrar primeiro o estado do GoodLuckOS já instalado e, depois, repetir a mesma bateria na imagem integrada Panel 1. A imagem atual não será substituída antes da captura de baseline.
+
+### Aplicativo gráfico
+- GA36 Control Center fica no menu System, sem terminal.
+- Uma única ação em Diagnóstico mantém a janela aberta, exibe a etapa em andamento e grava /home/player/GA36-diagnostics.txt na raiz de HOME.
+- Logs por etapa ficam em ~/.local/share/ga36-control-center/logs/; falhas independentes não interrompem as demais etapas.
+- O pacote HOME de baseline não inclui bibliotecas de vídeo novas; a etapa de vídeo é marcada como SKIP quando não há decodificador compatível.
+
+### Bateria de comparação
+1. Snapshot de kernel, CPU, RAM/CMA, DRM, devfreq, vídeo/V4L2 e mensagens dos drivers.
+2. EGL/GLES2 Lima via render node GBM/surfaceless, Softpipe GLES2 comparável e Softpipe GLES3 como capacidade separada.
+3. Testes de shader alpha direto e variante corrigida, precisão highp/FP16 e desenho off-screen.
+4. Quando o pacote novo estiver instalado: decodificação H.264 curta por V4L2 stateless/Cedrus e por OpenH264/CPU, com frames, FPS, lacunas, uso de CPU e temperatura.
+5. Snapshot final para medir retorno de CMA e estado dos dispositivos.
+
+### Alterações integradas planejadas
+- Expor contadores cumulativos busy_ns e total_ns da Lima sob sysfs, sem alterar o intervalo de amostragem do devfreq.
+- Habilitar Cedrus V4L2 stateless no kernel A33 como built-in, mantendo Panel 1 e sem alterar OPPs/voltagens/GPU clock.
+- Adicionar o pacote GStreamer mínimo necessário para MP4/H.264, V4L2 stateless e fallback OpenH264.
+- Criar clip sintético original 640x480@30, perfil H.264 Baseline, usado pelas duas trilhas.
+
+### Critérios de aceitação
+- Build ARMhf, rootfs, kernel e imagem Panel 1 concluem e passam validações estáticas.
+- O baseline pode ser executado como overlay HOME sem substituir kernel/rootfs.
+- A mesma versão do app e dos probes é usada no baseline e na imagem integrada; somente os componentes do sistema são diferentes.
+- Nenhum número de FPS é atribuído a Lima sem o GL_RENDERER confirmar Mali400/Lima.
+- Falhas/indisponibilidades aparecem como FAIL/SKIP no relatório, nunca como zero ou sucesso presumido.
+- Validação física de boot, tela, controles, GPU e Cedrus permanece pendente até o usuário testar o pacote no console.
+
+### Estado nesta data
+Código e integração em preparação na branch integration/ga36-suite-next. Nenhuma das novas alterações foi validada fisicamente no console. A captura baseline será a primeira ação manual solicitada após a compilação do instalador HOME.

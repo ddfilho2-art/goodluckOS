@@ -1,0 +1,7 @@
+[ENTRY]
+CATEGORY=System
+NAME=GA36 Control Center
+DESCRIPTION=Monitor do sistema e diagnostico grafico completo; gera relatorio TXT em HOME
+COMMAND=sh /home/player/.local/share/ga36-control-center/launch.sh
+ICON=/usr/share/icons/system-settings.png
+TERMINAL=0

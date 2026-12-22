@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <time.h>
 #ifndef EGL_PLATFORM_GBM_KHR
 #define EGL_PLATFORM_GBM_KHR 0x31D7
 #endif
@@ -77,6 +78,210 @@ static int test_pixels(int surfaceless, GLubyte pixel[4]) {
         return 0;
     }
     return 1;
+}
+
+
+static GLuint compile_test_shader(GLenum type, const char *source) {
+    GLuint shader = glCreateShader(type);
+    if (!shader) return 0;
+    glShaderSource(shader, 1, &source, NULL);
+    glCompileShader(shader);
+    GLint compiled = GL_FALSE;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
+    if (!compiled) {
+        char log[1024] = {0};
+        glGetShaderInfoLog(shader, sizeof(log), NULL, log);
+        fprintf(stderr, "SHADER_COMPILE_ERROR=%s\n", log);
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
+static int test_alpha_blend_variant(const char *label, const char *fragment_source) {
+    static const char *vertex_source =
+        "attribute vec2 aPos; attribute vec2 aUv; varying vec2 vUv;"
+        "void main(){ gl_Position=vec4(aPos,0.0,1.0); vUv=aUv; }";
+    static const GLfloat vertices[] = {
+        -1.0f,-1.0f, 0.0f,0.0f,
+         1.0f,-1.0f, 1.0f,0.0f,
+         1.0f, 1.0f, 1.0f,1.0f,
+        -1.0f,-1.0f, 0.0f,0.0f,
+         1.0f, 1.0f, 1.0f,1.0f,
+        -1.0f, 1.0f, 0.0f,1.0f
+    };
+    const GLubyte source_pixel[4] = {255, 0, 0, 128};
+    GLuint vs = compile_test_shader(GL_VERTEX_SHADER, vertex_source);
+    GLuint fs = compile_test_shader(GL_FRAGMENT_SHADER, fragment_source);
+    GLuint program = 0, input_texture = 0, output_texture = 0, fbo = 0;
+    int passed = 0;
+    GLubyte pixel[4] = {0,0,0,0};
+    if (!vs || !fs) goto out;
+    program = glCreateProgram();
+    glAttachShader(program, vs);
+    glAttachShader(program, fs);
+    glBindAttribLocation(program, 0, "aPos");
+    glBindAttribLocation(program, 1, "aUv");
+    glLinkProgram(program);
+    GLint linked = GL_FALSE;
+    glGetProgramiv(program, GL_LINK_STATUS, &linked);
+    if (!linked) {
+        char log[1024] = {0};
+        glGetProgramInfoLog(program, sizeof(log), NULL, log);
+        fprintf(stderr, "SHADER_LINK_ERROR=%s\n", log);
+        goto out;
+    }
+    glGenTextures(1, &input_texture);
+    glBindTexture(GL_TEXTURE_2D, input_texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, source_pixel);
+    glGenTextures(1, &output_texture);
+    glBindTexture(GL_TEXTURE_2D, output_texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 64, 64, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, NULL);
+    glGenFramebuffers(1, &fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, output_texture, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        fprintf(stderr, "%s=FAIL_FBO\n", label);
+        goto out;
+    }
+    glViewport(0, 0, 64, 64);
+    glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glUseProgram(program);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, input_texture);
+    GLint sampler = glGetUniformLocation(program, "uTex");
+    if (sampler >= 0) glUniform1i(sampler, 0);
+    GLint fixed = glGetUniformLocation(program, "uColor");
+    if (fixed >= 0) glUniform4f(fixed, 1.0f, 0.0f, 0.0f, 0.5f);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glEnableVertexAttribArray(0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4*sizeof(GLfloat), vertices);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4*sizeof(GLfloat), vertices+2);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    glFinish();
+    glReadPixels(32, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    {
+        GLenum error = glGetError();
+        passed = error == GL_NO_ERROR &&
+                 pixel[0] >= 116 && pixel[0] <= 140 &&
+                 pixel[1] <= 8 &&
+                 pixel[2] >= 112 && pixel[2] <= 142;
+    }
+    printf("%s_RGBA=%u,%u,%u,%u\n", label,
+           pixel[0], pixel[1], pixel[2], pixel[3]);
+    printf("%s_RESULT=%s\n", label, passed ? "PASS" : "FAIL");
+out:
+    glDisable(GL_BLEND);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (fbo) glDeleteFramebuffers(1, &fbo);
+    if (input_texture) glDeleteTextures(1, &input_texture);
+    if (output_texture) glDeleteTextures(1, &output_texture);
+    if (program) glDeleteProgram(program);
+    if (vs) glDeleteShader(vs);
+    if (fs) glDeleteShader(fs);
+    return passed;
+}
+
+static int test_shader_regressions(void) {
+    static const char *direct =
+        "precision mediump float; uniform sampler2D uTex; varying vec2 vUv;"
+        "void main(){ vec4 c=texture2D(uTex,vUv); gl_FragColor=vec4(c.rgb,c.a); }";
+    static const char *split =
+        "precision mediump float; uniform sampler2D uTex; varying vec2 vUv;"
+        "void main(){ vec4 c=texture2D(uTex,vUv);"
+        "vec4 rgb=vec4(c.rgb,0.0); vec4 alpha=vec4(0.0,0.0,0.0,c.a);"
+        "gl_FragColor=rgb+alpha; }";
+    GLint range[2] = {0,0}, precision = 0;
+    glGetShaderPrecisionFormat(GL_FRAGMENT_SHADER, GL_HIGH_FLOAT, range, &precision);
+    printf("FRAGMENT_HIGHP_RANGE=%d,%d\n", range[0], range[1]);
+    printf("FRAGMENT_HIGHP_PRECISION_BITS=%d\n", precision);
+    printf("FRAGMENT_HIGHP_STATUS=%s\n", precision > 0 ? "REPORTED" : "LIMITED_OR_UNSUPPORTED");
+    int direct_ok = test_alpha_blend_variant("SHADER_ALPHA_DIRECT", direct);
+    int split_ok = test_alpha_blend_variant("SHADER_ALPHA_SPLIT", split);
+    return split_ok;
+}
+
+static void run_offscreen_render_probe(void) {
+    static const char *vertex_source =
+        "attribute vec2 aPos; uniform float uOffset;"
+        "void main(){ gl_Position=vec4(aPos.x+uOffset,aPos.y,0.0,1.0); }";
+    static const char *fragment_source =
+        "precision mediump float; uniform vec4 uColor;"
+        "void main(){ gl_FragColor=uColor; }";
+    static const GLfloat vertices[] = {
+        -0.6f,-0.6f, 0.6f,-0.6f, 0.0f,0.6f
+    };
+    GLuint vs=compile_test_shader(GL_VERTEX_SHADER,vertex_source);
+    GLuint fs=compile_test_shader(GL_FRAGMENT_SHADER,fragment_source);
+    GLuint program=0, texture=0, fbo=0;
+    unsigned long long draws=0;
+    if (!vs || !fs) goto finish;
+    program=glCreateProgram();
+    glAttachShader(program,vs);
+    glAttachShader(program,fs);
+    glBindAttribLocation(program,0,"aPos");
+    glLinkProgram(program);
+    {
+        GLint linked=GL_FALSE;
+        glGetProgramiv(program,GL_LINK_STATUS,&linked);
+        if (!linked) goto finish;
+    }
+    glGenTextures(1,&texture);
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,128,128,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+    glGenFramebuffers(1,&fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER,fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,texture,0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) goto finish;
+    glViewport(0,0,128,128);
+    glUseProgram(program);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,2*sizeof(GLfloat),vertices);
+    {
+        GLint offset=glGetUniformLocation(program,"uOffset");
+        GLint color=glGetUniformLocation(program,"uColor");
+        struct timespec begin,end;
+        clock_gettime(CLOCK_MONOTONIC,&begin);
+        do {
+            glClearColor(0.03f,0.04f,0.06f,1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            if (offset>=0) glUniform1f(offset,(float)((draws%120)/1200.0));
+            if (color>=0) glUniform4f(color,0.3f,0.8f,0.6f,1.0f);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            draws++;
+            clock_gettime(CLOCK_MONOTONIC,&end);
+        } while ((end.tv_sec-begin.tv_sec)+(end.tv_nsec-begin.tv_nsec)/1000000000.0 < 2.0);
+        glFinish();
+        clock_gettime(CLOCK_MONOTONIC,&end);
+        double elapsed=(end.tv_sec-begin.tv_sec)+(end.tv_nsec-begin.tv_nsec)/1000000000.0;
+        printf("OFFSCREEN_DRAW_CALLS=%llu\n",draws);
+        printf("OFFSCREEN_DURATION_SECONDS=%.3f\n",elapsed);
+        printf("OFFSCREEN_DRAWS_PER_SECOND=%.2f\n",elapsed>0?draws/elapsed:0.0);
+        printf("OFFSCREEN_BENCHMARK_RESULT=%s\n",glGetError()==GL_NO_ERROR?"PASS":"FAIL");
+    }
+finish:
+    glBindFramebuffer(GL_FRAMEBUFFER,0);
+    if (fbo) glDeleteFramebuffers(1,&fbo);
+    if (texture) glDeleteTextures(1,&texture);
+    if (program) glDeleteProgram(program);
+    if (vs) glDeleteShader(vs);
+    if (fs) glDeleteShader(fs);
 }
 
 int main(int argc, char **argv) {
@@ -219,6 +424,11 @@ int main(int argc, char **argv) {
     }
     if (!test_pixels(mode == MODE_SURFACELESS, pixel)) goto done;
     printf("PIXEL_RGBA=%u,%u,%u,%u\n", pixel[0], pixel[1], pixel[2], pixel[3]);
+    if (!test_shader_regressions()) {
+        fprintf(stderr, "ERROR=shader regression test failed\n");
+        goto done;
+    }
+    run_offscreen_render_probe();
     if (mode == MODE_GBM_WINDOW) {
         if (!eglSwapBuffers(dpy, surface)) { fail_egl("eglSwapBuffers(GBM)"); goto done; }
         printf("GBM_SWAP_BUFFERS=PASS\n");

@@ -4,10 +4,23 @@
 set -u
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-PREFIX=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+if [ -n "${MESA_PREFIX:-}" ]; then
+    PREFIX=$MESA_PREFIX
+elif [ -d /opt/goodluckos-gpu/current/usr/lib ]; then
+    PREFIX=/opt/goodluckos-gpu/current/usr
+else
+    PREFIX=/usr
+fi
 PROBE=${PROBE:-"$SCRIPT_DIR/egl-gles-probe"}
+HEADLESS=0
 REQUESTED_NODE=${1:-}
-LOG=${2:-/tmp/goodluckos-lima-egl-probe.log}
+if [ "$REQUESTED_NODE" = "--headless" ]; then
+    HEADLESS=1
+    REQUESTED_NODE=""
+    LOG=${2:-/tmp/goodluckos-lima-egl-probe.log}
+else
+    LOG=${2:-/tmp/goodluckos-lima-egl-probe.log}
+fi
 DRM_INFO=${DRM_INFO:-"$PREFIX/bin/drm_info"}
 LIMA_PASS=0
 
@@ -71,22 +84,26 @@ try_lima() {
     fi
 }
 
-if [ -n "$REQUESTED_NODE" ]; then
+if [ "$HEADLESS" -eq 1 ]; then
+    # Render-only mode allows diagnostics to run while the Control Center stays open.
+    if [ -e /dev/dri/renderD128 ]; then
+        try_lima /dev/dri/renderD128 surfaceless "LIMA GBM / RENDER NODE / SURFACELESS" && LIMA_PASS=1
+    elif [ -e /dev/dri/card0 ]; then
+        try_lima /dev/dri/card0 surfaceless "LIMA DIRECT CARD0 / SURFACELESS" && LIMA_PASS=1
+    fi
+elif [ -n "$REQUESTED_NODE" ]; then
     if [ "$REQUESTED_NODE" = "/dev/dri/card1" ]; then
         try_lima "$REQUESTED_NODE" window "LIMA KMSRO / SUN4I-DRM / GBM WINDOW / $REQUESTED_NODE" && LIMA_PASS=1
     else
         try_lima "$REQUESTED_NODE" surfaceless "LIMA GBM SURFACELESS / $REQUESTED_NODE" && LIMA_PASS=1
     fi
 else
-    # card1 is sun4i-drm, the display side of the Lima + KMSRO arrangement.
     if [ -e /dev/dri/card1 ]; then
         try_lima /dev/dri/card1 window "LIMA KMSRO / SUN4I-DRM / GBM WINDOW / card1" && LIMA_PASS=1
     fi
-    # Render node: use GBM with a surfaceless EGL context, not a display surface.
     if [ "$LIMA_PASS" -ne 1 ] && [ -e /dev/dri/renderD128 ]; then
         try_lima /dev/dri/renderD128 surfaceless "LIMA GBM / RENDER NODE / SURFACELESS" && LIMA_PASS=1
     fi
-    # Direct card0 remains a diagnostic fallback, not the preferred scanout path.
     if [ "$LIMA_PASS" -ne 1 ] && [ -e /dev/dri/card0 ]; then
         try_lima /dev/dri/card0 surfaceless "LIMA DIRECT CARD0 / SURFACELESS" && LIMA_PASS=1
     fi

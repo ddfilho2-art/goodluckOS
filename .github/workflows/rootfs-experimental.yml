@@ -6,6 +6,7 @@ on:
     branches:
       - dev/mesa-softpipe
       - feature/gpu-profile-overlay
+      - integration/ga36-suite-next
     paths:
       - "rootfs/**"
       - "kernel/**"
@@ -45,6 +46,8 @@ jobs:
           sh -n rootfs/board/my-device/gpu-probe.sh
           sh -n rootfs/board/my-device/retroarch-lima.sh
           sh -n rootfs/board/my-device/retroarch-softpipe.sh
+          sh -n home/overlay/.local/share/ga36-control-center/launch.sh
+          sh -n home/overlay/.local/share/ga36-control-center/ga36-diagnostics-suite.sh
           sh -n rootfs/package/libretro-cores/patch-dosbox-rule.sh
           sh -n rootfs/package/libretro-cores/tests/test-patch-dosbox-rule.sh
           sh -n rootfs/package/libretro-cores/prepare-dosbox-source.sh
@@ -68,6 +71,8 @@ jobs:
           grep -Fq 'with_egl and with_gbm' rootfs/board/my-device/patches/mesa3d/26.2.8/0001-build-dril-for-egl-gbm-without-x11.patch
           grep -Fq 'RetroArch (Lima Experimental)' rootfs/board/my-device/rootfs-overlay/usr/share/puppy/apps.puppy
           grep -Fq 'goodluckos-remove-mesa-overlay' rootfs/board/my-device/rootfs-overlay/etc/doas.conf
+          grep -Fq 'BR2_PACKAGE_GA36_CONTROL_CENTER=y' rootfs/configs/goodluck_defconfig
+          grep -Fq 'BR2_PACKAGE_GST1_PLUGINS_BAD_PLUGIN_V4L2CODECS=y' rootfs/configs/goodluck_defconfig
       - name: Build Buildroot rootfs and Mesa overlay
         working-directory: rootfs
         run: docker compose run --build --rm goodluck-builder bash -lc "/src/scripts/configure.sh && /src/scripts/build.sh"
@@ -88,6 +93,11 @@ jobs:
           grep -Fxq './opt/goodluckos-gpu/versions/26.2.8/usr/lib/libgallium-26.2.8.so' /tmp/rootfs-list.txt
           grep -Fxq './opt/goodluckos-gpu/versions/26.2.8/usr/bin/goodluckos-gpu-probe' /tmp/rootfs-list.txt
           grep -Fxq './usr/local/sbin/goodluckos-remove-mesa-overlay' /tmp/rootfs-list.txt
+          grep -Fxq './usr/bin/ga36-control-center' /tmp/rootfs-list.txt
+          grep -Fxq './usr/bin/ga36-gpu-benchmark' /tmp/rootfs-list.txt
+          grep -Fxq './usr/bin/ga36-video-benchmark' /tmp/rootfs-list.txt
+          grep -Fxq './usr/bin/egl-gles-probe' /tmp/rootfs-list.txt
+          grep -Fxq './usr/bin/run-egl-probes.sh' /tmp/rootfs-list.txt
           tar -tvf out/images/rootfs.tar > /tmp/rootfs-verbose.txt
           grep -Fq 'current -> versions/26.2.8' /tmp/rootfs-verbose.txt
       - uses: actions/upload-artifact@v4
@@ -126,6 +136,9 @@ jobs:
           assert "CONFIG_DRM_LIMA=y" in cfg
           assert "CONFIG_DRM_PANEL_JD9366=y" in cfg
           assert "CONFIG_GA36MB_GAMEPAD=y" in cfg
+          assert "CONFIG_MEDIA_SUPPORT=y" in cfg
+          assert "CONFIG_MEDIA_CONTROLLER=y" in cfg
+          assert "CONFIG_VIDEO_SUNXI_CEDRUS=y" in cfg
           print("A33 Panel 1 kernel, Lima Kconfig and DTB validated")
           PY
       - uses: actions/upload-artifact@v4
@@ -139,20 +152,77 @@ jobs:
           retention-days: 30
 
   build-home:
-    name: Package HOME overlay
+    name: Package HOME overlay and baseline diagnostics installer
     runs-on: ubuntu-24.04
+    needs: [build-rootfs]
     steps:
       - uses: actions/checkout@v4
-      - name: Build HOME from its project directory
-        working-directory: home
+      - name: Download ARM binaries from the rootfs build
+        uses: actions/download-artifact@v4
+        with:
+          name: a33-panel1-rootfs
+          path: ./downloaded/a33-panel1-rootfs
+      - name: Assemble the HOME diagnostics app and generated H.264 sample
         run: |
           set -euo pipefail
-          bash build.sh
-          test -s out/home.tar
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ROOT="$RUNNER_TEMP/ga36-rootfs"
+          APP="home/overlay/.local/share/ga36-control-center"
+          mkdir -p "$ROOT" "$APP/lib" "$APP/logs" "$APP/media" home/out
+          tar -xf downloaded/a33-panel1-rootfs/images/rootfs.tar -C "$ROOT"
+          install -m 0755 "$ROOT/usr/bin/ga36-control-center" "$APP/ga36-control-center"
+          install -m 0755 "$ROOT/usr/bin/ga36-gpu-benchmark" "$APP/ga36-gpu-benchmark"
+          install -m 0755 "$ROOT/usr/bin/ga36-video-benchmark" "$APP/ga36-video-benchmark"
+          install -m 0755 "$ROOT/usr/bin/egl-gles-probe" "$APP/egl-gles-probe"
+          install -m 0755 "$ROOT/usr/bin/run-egl-probes.sh" "$APP/run-egl-probes.sh"
+          install -m 0644 "$ROOT/usr/lib/libimgui.so" "$APP/lib/libimgui.so"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=640x480:rate=30:duration=6' -an \
+            -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -level 3.0 \
+            -pix_fmt yuv420p -crf 28 -movflags +faststart "$APP/media/ga36-test-480p30.mp4" -y
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,width,height,pix_fmt,r_frame_rate \
+            -of default=noprint_wrappers=1 "$APP/media/ga36-test-480p30.mp4" > home/out/GA36-VIDEO-TEST-INFO.txt
+          bash home/build.sh
+          test -s home/out/home.tar
+      - name: Create a HOME-only installer for the current-system baseline
+        run: |
+          set -euo pipefail
+          BASE="$RUNNER_TEMP/ga36-baseline-installer"
+          mkdir -p "$BASE"
+          cp -a home/overlay/.local "$BASE/.local"
+          rm -f "$BASE/.local/share/ga36-control-center/ga36-video-benchmark"
+          rm -f "$BASE/.local/share/ga36-control-center/media/ga36-test-480p30.mp4"
+          cat > "$BASE/LEIA-ME.txt" <<'TXT'
+          GA36 CONTROL CENTER — INSTALADOR DE BASELINE
+
+          OBJETIVO
+          Registrar o estado do GoodLuckOS que ja esta instalado, antes de trocar kernel ou rootfs.
+
+          INSTALACAO (SEM TERMINAL)
+          1. Ligue o console atual e desligue normalmente.
+          2. Retire o microSD e conecte-o ao Windows.
+          3. Abra a particao HOME.
+          4. Extraia o conteudo deste ZIP diretamente na raiz de HOME.
+          5. Quando o Windows perguntar, mescle a pasta .local. NAO apague nem substitua outras pastas.
+          6. Ejete o microSD com seguranca no Windows e recoloque-o no console.
+          7. Ligue o GoodLuckOS. Abra System > GA36 Control Center.
+          8. Na aba Diagnostico, pressione EXECUTAR DIAGNOSTICO COMPLETO.
+
+          RESULTADO
+          O TXT sera gravado em /home/player/GA36-diagnostics.txt, na raiz da particao HOME.
+          O baseline nao instala nem substitui kernel, rootfs, Mesa, drivers ou frequencias.
+          Testes que dependem de componentes ausentes no sistema atual serao marcados como SKIP.
+          O cartao original de 64 GB nao deve ser utilizado para este procedimento.
+          TXT
+          (cd "$BASE" && zip -qr "$GITHUB_WORKSPACE/home/out/GA36-Control-Center-Baseline-HOME.zip" .local LEIA-ME.txt)
+          test -s home/out/GA36-Control-Center-Baseline-HOME.zip
       - uses: actions/upload-artifact@v4
         with:
           name: a33-panel1-home
-          path: home/out/home.tar
+          path: |
+            home/out/home.tar
+            home/out/GA36-Control-Center-Baseline-HOME.zip
+            home/out/GA36-VIDEO-TEST-INFO.txt
           if-no-files-found: error
           retention-days: 30
 
