@@ -100,7 +100,7 @@ diff --git a/drivers/gpu/drm/lima/lima_devfreq.h b/drivers/gpu/drm/lima/lima_dev
 diff --git a/drivers/gpu/drm/lima/lima_devfreq.c b/drivers/gpu/drm/lima/lima_devfreq.c
 --- a/drivers/gpu/drm/lima/lima_devfreq.c
 +++ b/drivers/gpu/drm/lima/lima_devfreq.c
-@@ -1,232 +1,269 @@
+@@ -1,232 +1,273 @@
 -// SPDX-License-Identifier: GPL-2.0
 -/*
 - * Copyright 2020 Martin Blumenstingl <martin.blumenstingl@googlemail.com>
