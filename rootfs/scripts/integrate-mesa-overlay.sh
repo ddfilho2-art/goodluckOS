@@ -50,11 +50,12 @@ Mesa: $VERSION
 Drivers: Lima (Mali Utgard/Mali-400) and Softpipe (CPU fallback)
 Prefix: /opt/goodluckos-gpu/versions/$VERSION
 Active link: /opt/goodluckos-gpu/current
-Default RetroArch: unchanged; uses the system Mesa.
-Optional launcher: Puppy > Emulators/Frontends > RetroArch (Lima Experimental)
-Diagnostics: Puppy > System > GPU / Lima Diagnostics
-Rollback: Puppy > System > Remove Experimental Mesa.
-No global /usr/lib, RetroArch, kernel, firmware, bootloader or DTB files are replaced.
+Global graphics profile: Stock by default; select Stock, Lima or Softpipe in Puppy > System > System Settings.
+Changes activate after reboot. Standard RetroArch and other apps follow the global profile.
+The explicit RetroArch (Lima Experimental) launcher always forces Lima.
+Diagnostics: Puppy > System > GA36 Control Center > Diagnostico.
+Recovery without a terminal: edit /home/player/.local/share/goodluckos/gpu-driver-profile.txt on HOME to contain only "stock", then reboot.
+No kernel, firmware, bootloader or DTB files are replaced by the Mesa userspace overlay.
 Physical Lima operation still requires validation on the console.
 DOC
 tar --delete -f "$ROOTFS_TAR" \

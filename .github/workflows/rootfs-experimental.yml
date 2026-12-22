@@ -20,8 +20,8 @@ permissions:
   actions: read
 
 concurrency:
-  group: goodluckos-a33-panel1-release-${{ github.ref == 'refs/heads/integration/ga36-suite-next' && github.sha || github.ref }}
-  cancel-in-progress: false
+  group: goodluckos-a33-panel1-release-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-rootfs:
@@ -59,6 +59,7 @@ jobs:
           sh -n rootfs/board/my-device/rootfs-overlay/etc/profile.d/gpu-driver.sh
           grep -Fxq 'permit nopass player as root cmd /usr/local/sbin/goodluckos-set-gpu-driver' rootfs/board/my-device/rootfs-overlay/etc/doas.conf
           grep -Fxq 'stock' home/overlay/.local/share/goodluckos/gpu-driver-profile.txt
+          ! grep -Fq '\\n' rootfs/board/my-device/rootfs-overlay/etc/doas.conf
           grep -Fq 'TOTAL_STAGES=5' home/overlay/.local/share/ga36-control-center/ga36-diagnostics-suite.sh
           grep -Fq 'progressFraction' rootfs/package/ga36-control-center/ga36-control-center.cpp
           grep -Fq 'percent / 100.0f' rootfs/package/ga36-control-center/ga36-control-center.cpp
