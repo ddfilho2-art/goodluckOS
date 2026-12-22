@@ -30,6 +30,8 @@ else
 fi
 DRM_INFO=${DRM_INFO:-"$PREFIX/bin/drm_info"}
 LIMA_PASS=0
+SOFTPIPE_ES2_PASS=0
+SOFTPIPE_ES3_PASS=0
 
 [ -x "$PROBE" ] || { echo "Probe missing: $PROBE" >&2; exit 2; }
 export LD_LIBRARY_PATH="$PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -125,19 +127,33 @@ if [ "$LIMA_PASS" -ne 1 ]; then
 fi
 
 # Software baseline uses the same GLES 2 API and pixel readback.
-run_case "SOFTPIPE / SURFACELESS / GLES2 COMPARISON" env \
+if run_case "SOFTPIPE / SURFACELESS / GLES2 COMPARISON" env \
     LIBGL_ALWAYS_SOFTWARE=true GALLIUM_DRIVER=softpipe \
-    "$PROBE" --surfaceless --es2 --expect-renderer softpipe
+    "$PROBE" --surfaceless --es2 --expect-renderer softpipe; then
+    SOFTPIPE_ES2_PASS=1
+fi
 
 # GLES 3 is a separate Softpipe capability test, not a direct Lima comparison.
-run_case "SOFTPIPE / SURFACELESS / GLES3 CAPABILITY" env \
+if run_case "SOFTPIPE / SURFACELESS / GLES3 CAPABILITY" env \
     LIBGL_ALWAYS_SOFTWARE=true GALLIUM_DRIVER=softpipe \
-    "$PROBE" --surfaceless --es3 --expect-renderer softpipe
+    "$PROBE" --surfaceless --es3 --expect-renderer softpipe; then
+    SOFTPIPE_ES3_PASS=1
+fi
 
 if [ "$LIMA_PASS" -eq 1 ]; then
     echo "LIMA_RESULT=PASS" >> "$LOG"
 else
     echo "LIMA_RESULT=FAIL_OR_UNAVAILABLE" >> "$LOG"
 fi
+if [ "$SOFTPIPE_ES2_PASS" -eq 1 ]; then
+    echo "SOFTPIPE_GLES2_RESULT=PASS" >> "$LOG"
+else
+    echo "SOFTPIPE_GLES2_RESULT=FAIL_OR_UNAVAILABLE" >> "$LOG"
+fi
+if [ "$SOFTPIPE_ES3_PASS" -eq 1 ]; then
+    echo "SOFTPIPE_GLES3_CAPABILITY=PASS" >> "$LOG"
+else
+    echo "SOFTPIPE_GLES3_CAPABILITY=FAIL_OR_UNAVAILABLE" >> "$LOG"
+fi
 echo "Log saved to: $LOG"
-[ "$LIMA_PASS" -eq 1 ]
+[ "$LIMA_PASS" -eq 1 ] && [ "$SOFTPIPE_ES2_PASS" -eq 1 ]

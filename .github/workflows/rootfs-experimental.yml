@@ -43,6 +43,8 @@ jobs:
           sh -n rootfs/board/my-device/install-mesa-overlay.sh
           sh -n rootfs/board/my-device/uninstall-mesa-overlay.sh
           sh -n rootfs/board/my-device/run-egl-probes.sh
+          grep -Fq 'SOFTPIPE_GLES2_RESULT=PASS' rootfs/board/my-device/run-egl-probes.sh
+          grep -Fq 'SOFTPIPE_GLES3_CAPABILITY=PASS' rootfs/board/my-device/run-egl-probes.sh
           sh -n rootfs/board/my-device/gpu-probe.sh
           sh -n rootfs/board/my-device/retroarch-lima.sh
           sh -n rootfs/board/my-device/retroarch-softpipe.sh
