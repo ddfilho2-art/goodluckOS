@@ -34,6 +34,31 @@ bool get_usb_network() {
 void set_usb_network(bool network) {
     system(network ? "doas /usr/local/bin/usb-mode.sh network" : "doas /usr/local/bin/usb-mode.sh mtp");
 }
+
+const char* gpu_profile_label(const std::string& profile) {
+    if (profile == "lima") return "Lima (Mali-400 GPU)";
+    if (profile == "softpipe") return "Softpipe (CPU fallback)";
+    return "Stock (GoodLuckOS)";
+}
+std::string get_active_gpu_profile() {
+    const char* profile = std::getenv("GALLIUM_DRIVER");
+    if (profile && (std::string(profile) == "lima" || std::string(profile) == "softpipe")) return profile;
+    return "stock";
+}
+std::string get_configured_gpu_profile() {
+    std::ifstream file("/home/player/.local/share/goodluckos/gpu-driver-profile.txt");
+    std::string profile;
+    if (!std::getline(file, profile)) return "stock";
+    if (profile == "stock") return profile;
+    if ((profile == "lima" || profile == "softpipe") &&
+        access("/opt/goodluckos-gpu/current/usr/lib/libgallium-26.2.8.so", R_OK) == 0) return profile;
+    return "stock";
+}
+int save_gpu_profile(const std::string& profile) {
+    if (profile != "stock" && profile != "lima" && profile != "softpipe") return -1;
+    const std::string command = "doas /usr/local/sbin/goodluckos-set-gpu-driver " + profile;
+    return std::system(command.c_str());
+}
 // The address a PC or phone sharing its internet handed out, next to the console's own 192.168.36.1
 std::string get_usb_address() {
     std::string address;
@@ -186,7 +211,10 @@ int main(int argc, char* argv[]) {
     int display_brightness = get_brightness();
     int current_volume = get_alsa_volume();
     bool current_mute = get_alsa_mute();
-
+    const std::string active_gpu_profile = get_active_gpu_profile();
+    std::string configured_gpu_profile = get_configured_gpu_profile();
+    std::string pending_gpu_profile = configured_gpu_profile;
+    std::string gpu_profile_message;
 
     bool running = true;
     while (running) {
@@ -256,20 +284,35 @@ int main(int argc, char* argv[]) {
             }
         }
 
-        if (ImGui::Button("System Settings")) {
-            // CPU Governer [select box]
-            // CPU info [label]
-            // Ram info [label]
-            // Show free space on SD card
-            // Maybe move this to a dedicated System Info app?
+        section_headear("Graphics Driver");
+        ImGui::Text("Active this session: %s", gpu_profile_label(active_gpu_profile));
+        ImGui::Text("Configured for next boot: %s", gpu_profile_label(configured_gpu_profile));
+        if (ImGui::RadioButton("Stock (GoodLuckOS default)", pending_gpu_profile == "stock")) pending_gpu_profile = "stock";
+        if (ImGui::RadioButton("Lima (Mali-400 GPU)", pending_gpu_profile == "lima")) pending_gpu_profile = "lima";
+        if (ImGui::RadioButton("Softpipe (CPU fallback)", pending_gpu_profile == "softpipe")) pending_gpu_profile = "softpipe";
+        ImGui::TextWrapped("The selected profile is applied globally after reboot. Stock is the safe default; Lima uses the Mali-400 GPU; Softpipe renders on the CPU.");
+        if (pending_gpu_profile != configured_gpu_profile) {
+            if (ImGui::Button("Apply GPU Profile and Reboot")) ImGui::OpenPopup("Confirm GPU Profile Change");
         }
-        if (ImGui::Button("Input Settings")) {
-            // Swap A/B [toggle]
-            // Input Tester (maybe this should be it's own app?)
-        }
-        if (ImGui::Button("Date/Time")) {
-            // Set date
-            // Set Time
+        if (!gpu_profile_message.empty()) ImGui::TextWrapped("%s", gpu_profile_message.c_str());
+        if (ImGui::BeginPopupModal("Confirm GPU Profile Change", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("Save this graphics profile to HOME and reboot now?");
+            if (ImGui::Button("Confirm and Reboot")) {
+                const int saveResult = save_gpu_profile(pending_gpu_profile);
+                if (saveResult == 0) {
+                    configured_gpu_profile = pending_gpu_profile;
+                    gpu_profile_message = "Profile saved. Rebooting now...";
+                    ImGui::CloseCurrentPopup();
+                    SDL_Delay(250);
+                    const int rebootResult = std::system("doas /sbin/reboot");
+                    if (rebootResult != 0) gpu_profile_message = "Profile saved, but reboot failed. Use System > Reboot.";
+                } else {
+                    gpu_profile_message = "Could not save the profile. Check the Mesa overlay and permissions.";
+                }
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
         }
 
         ImGui::Spacing();

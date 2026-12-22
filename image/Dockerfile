@@ -47,7 +47,10 @@ RUN set -eux; \
     guestfish --ro -a goodluckos_ga36mb_a33_gecko_panel1.img -m /dev/sda2 is-file /.local/share/applications/ga36-control-center.puppy | grep -qx true; \
     guestfish --ro -a goodluckos_ga36mb_a33_gecko_panel1.img -m /dev/sda2 is-file /.local/share/ga36-control-center/ga36-diagnostics-suite.sh | grep -qx true; \
     guestfish --ro -a goodluckos_ga36mb_a33_gecko_panel1.img -m /dev/sda2 is-file /.local/share/ga36-control-center/ga36-video-benchmark | grep -qx true; \
-    guestfish --ro -a goodluckos_ga36mb_a33_gecko_panel1.img -m /dev/sda2 is-file /.local/share/ga36-control-center/media/ga36-test-480p30.mp4 | grep -qx true
+    guestfish --ro -a goodluckos_ga36mb_a33_gecko_panel1.img -m /dev/sda2 is-file /.local/share/ga36-control-center/media/ga36-test-480p30.mp4 | grep -qx true; \
+    guestfish --ro -a goodluckos_ga36mb_a33_gecko_panel1.img -m /dev/sda2 is-file /.local/share/goodluckos/gpu-driver-profile.txt | grep -qx true; \
+    guestfish --ro -a goodluckos_ga36mb_a33_gecko_panel1.img -m /dev/sda1 is-file /usr/local/sbin/goodluckos-set-gpu-driver | grep -qx true; \
+    guestfish --ro -a goodluckos_ga36mb_a33_gecko_panel1.img -m /dev/sda1 is-file /etc/profile.d/gpu-driver.sh | grep -qx true
 
 FROM scratch AS export
 COPY --from=image_builder /workspace/goodluckos_ga36mb_a33_gecko_panel1.img /goodluckos_ga36mb_a33_gecko_panel1.img

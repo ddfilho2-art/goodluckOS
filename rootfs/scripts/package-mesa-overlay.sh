@@ -96,8 +96,8 @@ DRI shim: libdril_dri.so; aliases lima_dri.so and swrast_dri.so -> libdril_dri.s
 Target: ARMv7 / Cortex-A7 / NEON / hard-float
 LLVM: disabled
 APIs built: EGL, OpenGL ES 1.x and 2.x (runtime capability is driver-specific)
-Default path: Lima (GPU accelerated GLES 2 path)
-Diagnostic fallback: Softpipe (CPU renderer; not a hybrid renderer)
+Available profiles: Stock (safe default), Lima (GPU accelerated GLES 2 path), Softpipe (CPU renderer)
+The global profile is selected in System Settings and activated after reboot.
 Install prefix: /opt/goodluckos-gpu/versions/$VERSION
 No kernel, firmware, Device Tree, boot partition, /usr/lib or base RetroArch files are replaced.
 MANIFEST

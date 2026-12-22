@@ -1,0 +1,26 @@
+#!/bin/sh
+# Persist the global Mesa profile on HOME. It is applied after reboot.
+set -eu
+PROFILE_FILE=/home/player/.local/share/goodluckos/gpu-driver-profile.txt
+fail() { echo "GPU profile: ERROR: $*" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || fail "must be run through doas as root"
+[ "$#" -eq 1 ] || fail "usage: goodluckos-set-gpu-driver {stock|lima|softpipe}"
+PROFILE=$1
+case "$PROFILE" in stock|lima|softpipe) ;; *) fail "unsupported profile: $PROFILE" ;; esac
+if [ "$PROFILE" != stock ]; then
+    PREFIX=/opt/goodluckos-gpu/current/usr
+    [ -s "$PREFIX/lib/libgallium-26.2.8.so" ] || fail "Mesa overlay is not installed"
+    [ -s "$PREFIX/lib/dri/libdril_dri.so" ] || fail "Mesa DRI loader is missing"
+    [ -s "$PREFIX/lib/gbm/dri_gbm.so" ] || fail "Mesa GBM backend is missing"
+    [ -L "$PREFIX/lib/dri/lima_dri.so" ] && [ -e "$PREFIX/lib/dri/lima_dri.so" ] || fail "Lima DRI entry point is missing"
+    [ -L "$PREFIX/lib/dri/swrast_dri.so" ] && [ -e "$PREFIX/lib/dri/swrast_dri.so" ] || fail "Softpipe DRI entry point is missing"
+fi
+PROFILE_DIR=$(dirname "$PROFILE_FILE")
+mkdir -p "$PROFILE_DIR"
+TMP="$PROFILE_DIR/.gpu-driver-profile.$$"
+trap 'rm -f "$TMP"' EXIT HUP INT TERM
+printf '%s\n' "$PROFILE" > "$TMP" || fail "could not write temporary profile"
+chmod 0644 "$TMP" 2>/dev/null || true
+mv -f "$TMP" "$PROFILE_FILE" || fail "could not save profile to HOME"
+sync
+echo "GPU profile saved: $PROFILE. Reboot required to activate it."

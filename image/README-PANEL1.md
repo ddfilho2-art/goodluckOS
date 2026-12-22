@@ -48,3 +48,15 @@ No Windows, feche o gravador e janelas do cartão, use Remover hardware com segu
 Nunca conecte nem grave no cartão original.
 
 A origem do prefixo de boot é o dump público GA36-MB A33 Gecko com hash SHA-256 conferido e script.bin validado contra o identificador da variante Gecko. A imagem mantém o setor MBR da base A33 Panel 1 e restaura os setores reservados de boot do dump stock; não exige leitura ou escrita no cartão original do usuário.
+
+
+## Seleção do driver gráfico
+
+A imagem oferece três perfis globais. O padrão inicial é **Stock**, para preservar a inicialização segura do GoodLuckOS.
+
+1. Abra **System > System Settings**.
+2. Em **Graphics Driver**, escolha Stock, Lima (aceleração experimental da Mali-400) ou Softpipe (renderização por CPU).
+3. Pressione **Apply GPU Profile and Reboot** e confirme.
+4. O perfil passa a valer para os aplicativos iniciados depois da reinicialização. O RetroArch normal segue o perfil global; a entrada explícita **RetroArch (Lima Experimental)** sempre força Lima.
+
+**Recuperação sem terminal:** o perfil fica salvo em `.local/share/goodluckos/gpu-driver-profile.txt` na partição HOME. Se Lima impedir a abertura da interface, conecte o microSD ao Windows, abra HOME, edite esse arquivo para conter somente `stock`, salve, ejete com segurança e reinicie o console.
