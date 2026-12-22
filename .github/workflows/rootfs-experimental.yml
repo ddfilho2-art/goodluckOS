@@ -370,7 +370,12 @@ jobs:
             echo "Build UTC: $(date -u +%FT%TZ)"
             echo "Kernel: Linux 7.3.8; android_boot_a33_panel1.img"
             echo "Device Tree: ga36mb-a33-panel1.dtb"
-            echo "Rootfs: Buildroot 2026.11; base binaries from successful Build #131 artifact (run 50415824138), current menu/doas and Mesa integration applied during assembly"
+            if [[ "${GITHUB_EVENT_NAME:-push}" == "workflow_dispatch" && "${GITHUB_HEAD_COMMIT_MESSAGE:-}" == *"[image-only]"* ]]; then
+              ROOTFS_PROVENANCE="Buildroot 2026.11; reused Build #131 rootfs artifact (run 50415824138), current menu/doas and Mesa integration applied during assembly"
+            else
+              ROOTFS_PROVENANCE="Buildroot 2026.11; rootfs built from this commit and verified in the same workflow run"
+            fi
+            echo "Rootfs: $ROOTFS_PROVENANCE"
             echo "Mesa: 26.2.8 (isolated Lima + Softpipe integrated in rootfs)"
             echo "Stock prefix SHA-256: 8463153598470d306a8706a7828a75eaf1b9ba2f915a3164a6b10eb00f31d914"
             echo "Official Panel 1 base ZIP SHA-256: a6b2cd57b0f17a4420037dfa4ffa7269da5974b6f59d87b6e7ccc39eeaf76030"
