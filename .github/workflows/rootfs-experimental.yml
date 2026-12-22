@@ -50,6 +50,7 @@ jobs:
           sh -n rootfs/board/my-device/retroarch-softpipe.sh
           sh -n rootfs/board/my-device/post-build.sh
           sh -n rootfs/board/my-device/rootfs-overlay/etc/init.d/S01resize-home
+          test -x rootfs/board/my-device/rootfs-overlay/etc/init.d/S01resize-home
           grep -Fq 'if [ "${1:-}" = "stop" ]' rootfs/board/my-device/rootfs-overlay/etc/init.d/S01resize-home
           grep -Fq 'fatresize -f -p -s max -n "$PART_NUM" "$PART"' rootfs/board/my-device/rootfs-overlay/etc/init.d/S01resize-home
           grep -Fq '241172480' rootfs/board/my-device/rootfs-overlay/etc/init.d/S01resize-home
