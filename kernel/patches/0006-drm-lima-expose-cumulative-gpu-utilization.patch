@@ -1,0 +1,169 @@
+From: GoodLuckOS
+Subject: [PATCH] drm/lima: expose cumulative GPU utilization counters
+
+Lima already accounts for busy and idle time for its devfreq governor, but
+the governor resets those counters every polling interval. Keep a second,
+cumulative pair of counters under the existing spinlock and expose a
+read-only sysfs attribute on the Lima platform device.
+
+The attribute reports nanoseconds spent executing scheduled GP/PP work and
+the total observed wall time. Userspace can sample two readings and compute
+an interval utilization percentage without interfering with devfreq's
+50 ms sampling window. The counters are global to the GPU, not per-process
+or per-engine.
+
+Keep accounting enabled even when the optional devfreq OPP table is absent.
+The scheduler's busy/idle hooks remain the source of truth; no clock,
+voltage, governor, or OPP policy is changed.
+
+diff --git a/drivers/gpu/drm/lima/lima_devfreq.h b/drivers/gpu/drm/lima/lima_devfreq.h
+index 000000000000..111111111111 100644
+--- a/drivers/gpu/drm/lima/lima_devfreq.h
++++ b/drivers/gpu/drm/lima/lima_devfreq.h
+@@ -21,11 +21,15 @@ struct lima_devfreq {
+ 
+ 	ktime_t busy_time;
+ 	ktime_t idle_time;
++	ktime_t cumulative_busy_time;
++	ktime_t cumulative_idle_time;
+ 	ktime_t time_last_update;
+ 	int busy_count;
++	bool sysfs_created;
+ 	/*
+-	 * Protect busy_time, idle_time, time_last_update and busy_count
+-	 * because these can be updated concurrently, for example by the GP
+-	 * and PP interrupts.
++	 * Protect all time counters and busy_count because these can be
++	 * updated concurrently, for example by the GP and PP interrupts.
+ 	 */
+ 	spinlock_t lock;
+ };
+diff --git a/drivers/gpu/drm/lima/lima_devfreq.c b/drivers/gpu/drm/lima/lima_devfreq.c
+index 000000000000..111111111111 100644
+--- a/drivers/gpu/drm/lima/lima_devfreq.c
++++ b/drivers/gpu/drm/lima/lima_devfreq.c
+@@ -12,6 +12,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/pm_opp.h>
+ #include <linux/property.h>
++#include <linux/sysfs.h>
+ 
+ #include "lima_device.h"
+ #include "lima_devfreq.h"
+@@ -19,11 +20,34 @@ static void lima_devfreq_update_utilization(struct lima_devfreq *devfreq)
+ {
+ 	ktime_t now, last;
++	ktime_t delta;
+ 
+ 	now = ktime_get();
+ 	last = devfreq->time_last_update;
++	delta = ktime_sub(now, last);
+ 
+-	if (devfreq->busy_count > 0)
+-		devfreq->busy_time += ktime_sub(now, last);
+-	else
+-		devfreq->idle_time += ktime_sub(now, last);
++	if (devfreq->busy_count > 0) {
++		devfreq->busy_time += delta;
++		devfreq->cumulative_busy_time += delta;
++	} else {
++		devfreq->idle_time += delta;
++		devfreq->cumulative_idle_time += delta;
++	}
+ 
+ 	devfreq->time_last_update = now;
+ }
+ 
++static ssize_t gpu_utilization_show(struct device *dev,
++				    struct device_attribute *attr, char *buf)
++{
++	struct lima_device *ldev = dev_get_drvdata(dev);
++	struct lima_devfreq *devfreq = &ldev->devfreq;
++	ktime_t busy, total;
++	unsigned long irqflags;
++
++	spin_lock_irqsave(&devfreq->lock, irqflags);
++	lima_devfreq_update_utilization(devfreq);
++	busy = devfreq->cumulative_busy_time;
++	total = ktime_add(busy, devfreq->cumulative_idle_time);
++	spin_unlock_irqrestore(&devfreq->lock, irqflags);
++
++	return sysfs_emit(buf, "busy_ns=%lld total_ns=%lld\n",
++			  (long long)ktime_to_ns(busy),
++			  (long long)ktime_to_ns(total));
++}
++static DEVICE_ATTR_RO(gpu_utilization);
++
+ static int lima_devfreq_target(struct device *dev, unsigned long *freq,
+ 			       u32 flags)
+ {
+@@ -73,6 +97,9 @@ static struct devfreq_dev_profile lima_devfreq_profile = {
+ void lima_devfreq_fini(struct lima_device *ldev)
+ {
+ 	struct lima_devfreq *devfreq = &ldev->devfreq;
+ 
++	if (devfreq->sysfs_created)
++		device_remove_file(ldev->dev, &dev_attr_gpu_utilization);
++	devfreq->sysfs_created = false;
++
+ 	if (devfreq->cooling) {
+ 		devfreq_cooling_unregister(devfreq->cooling);
+ 		devfreq->cooling = NULL;
+@@ -97,9 +124,18 @@ int lima_devfreq_init(struct lima_device *ldev)
+ 	int ret;
+ 	const char *regulator_names[] = { "mali", NULL };
+ 
+-	if (!device_property_present(dev, "operating-points-v2"))
+-		/* Optional, continue without devfreq */
++	spin_lock_init(&ldevfreq->lock);
++	ldevfreq->cumulative_busy_time = 0;
++	ldevfreq->cumulative_idle_time = 0;
++	lima_devfreq_reset(ldevfreq);
++
++	if (!device_property_present(dev, "operating-points-v2")) {
++		ret = device_create_file(dev, &dev_attr_gpu_utilization);
++		if (ret)
++			dev_warn(dev, "failed to create GPU utilization sysfs file\n");
++		else
++			ldevfreq->sysfs_created = true;
++
+ 		return 0;
+-
+-	spin_lock_init(&ldevfreq->lock);
++	}
+ 
+ 	/*
+ 	 * clkname is set separately so it is not affected by the optional
+@@ -151,6 +187,12 @@ int lima_devfreq_init(struct lima_device *ldev)
+ 	else
+ 		ldevfreq->cooling = cooling;
+ 
++	ret = device_create_file(dev, &dev_attr_gpu_utilization);
++	if (ret)
++		dev_warn(dev, "failed to create GPU utilization sysfs file\n");
++	else
++		ldevfreq->sysfs_created = true;
++
+ 	return 0;
+ }
+ 
+@@ -159,9 +201,6 @@ void lima_devfreq_record_busy(struct lima_devfreq *devfreq)
+ {
+ 	unsigned long irqflags;
+ 
+-	if (!devfreq->devfreq)
+-		return;
+-
+ 	spin_lock_irqsave(&devfreq->lock, irqflags);
+ 
+ 	lima_devfreq_update_utilization(devfreq);
+@@ -174,9 +213,6 @@ void lima_devfreq_record_idle(struct lima_devfreq *devfreq)
+ {
+ 	unsigned long irqflags;
+ 
+-	if (!devfreq->devfreq)
+-		return;
+-
+ 	spin_lock_irqsave(&devfreq->lock, irqflags);
+ 
+ 	lima_devfreq_update_utilization(devfreq);
