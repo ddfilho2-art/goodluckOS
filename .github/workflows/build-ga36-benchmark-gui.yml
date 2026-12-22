@@ -19,42 +19,39 @@ jobs:
       - name: Checkout project
         uses: actions/checkout@v4
 
-      - name: Install ARMhf cross-toolchain and SDL2 development libraries
+      - name: Set up ARMv7 emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
+      - name: Compile ARMv7 hard-float GUI and verify ABI
         run: |
           set -euo pipefail
-          sudo dpkg --add-architecture armhf
-          if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
-            sudo sed -i '/^Architectures:/d; /^Types:/a Architectures: amd64' /etc/apt/sources.list.d/ubuntu.sources
-          fi
-          printf '%s\n' \
-            'deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble main restricted universe multiverse' \
-            'deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble-updates main restricted universe multiverse' \
-            'deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble-security main restricted universe multiverse' \
-            | sudo tee /etc/apt/sources.list.d/armhf-ports.list >/dev/null
-          sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            g++-arm-linux-gnueabihf libsdl2-dev:armhf libsdl2-ttf-dev:armhf binutils-arm-linux-gnueabihf file
           mkdir -p dist/package/.local/bin
-          arm-linux-gnueabihf-g++ -std=c++17 -O2 -Wall -Wextra \
-            -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard \
-            -I/usr/include \
-            tools/ga36-benchmark-gui/src/ga36-benchmark-gui.cpp \
-            -L/usr/lib/arm-linux-gnueabihf \
-            -Wl,-rpath-link,/usr/lib/arm-linux-gnueabihf \
-            -lSDL2 -lSDL2_ttf -pthread \
-            -o dist/package/.local/bin/ga36-benchmark-gui
-          file dist/package/.local/bin/ga36-benchmark-gui
-          arm-linux-gnueabihf-readelf -h dist/package/.local/bin/ga36-benchmark-gui | grep -E 'Class:.*ELF32|Machine:.*ARM'
-          arm-linux-gnueabihf-readelf -A dist/package/.local/bin/ga36-benchmark-gui | grep -E 'Tag_CPU_arch|Tag_FP_arch'
-          arm-linux-gnueabihf-readelf -d dist/package/.local/bin/ga36-benchmark-gui | grep NEEDED
-          arm-linux-gnueabihf-readelf --version-info dist/package/.local/bin/ga36-benchmark-gui > /tmp/ga36-version-info.txt
-          glibc_max=$(grep -Eo 'GLIBC_[0-9]+[.][0-9]+([.][0-9]+)?' /tmp/ga36-version-info.txt | sort -Vu | tail -1 || true)
-          glibcxx_max=$(grep -Eo 'GLIBCXX_[0-9]+[.][0-9]+([.][0-9]+)?' /tmp/ga36-version-info.txt | sort -Vu | tail -1 || true)
-          echo "Maximum required GLIBC: ${glibc_max:-none}"
-          echo "Maximum required GLIBCXX: ${glibcxx_max:-none}"
-          test -z "$glibc_max" || test "$(printf '%s\n' "$glibc_max" GLIBC_2.44 | sort -Vu | tail -1)" = GLIBC_2.44
-          test -z "$glibcxx_max" || test "$(printf '%s\n' "$glibcxx_max" GLIBCXX_3.4.34 | sort -Vu | tail -1)" = GLIBCXX_3.4.34
-          chmod 0755 dist/package/.local/bin/ga36-benchmark-gui
+          docker run --rm --platform linux/arm/v7 \
+            -v "$GITHUB_WORKSPACE:/src" -w /src \
+            arm32v7/debian:bookworm-slim \
+            sh -ec '
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                build-essential libsdl2-dev libsdl2-ttf-dev binutils file
+              g++ -std=c++17 -O2 -Wall -Wextra \
+                -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard \
+                tools/ga36-benchmark-gui/src/ga36-benchmark-gui.cpp \
+                -lSDL2 -lSDL2_ttf -pthread \
+                -o dist/package/.local/bin/ga36-benchmark-gui
+              file dist/package/.local/bin/ga36-benchmark-gui
+              readelf -h dist/package/.local/bin/ga36-benchmark-gui | grep -E "Class:.*ELF32|Machine:.*ARM"
+              readelf -A dist/package/.local/bin/ga36-benchmark-gui | grep -E "Tag_CPU_arch|Tag_FP_arch"
+              readelf -d dist/package/.local/bin/ga36-benchmark-gui | grep NEEDED
+              readelf --version-info dist/package/.local/bin/ga36-benchmark-gui > /tmp/ga36-version-info.txt
+              glibc_max=$(grep -Eo "GLIBC_[0-9]+[.][0-9]+([.][0-9]+)?" /tmp/ga36-version-info.txt | sort -Vu | tail -1)
+              glibcxx_max=$(grep -Eo "GLIBCXX_[0-9]+[.][0-9]+([.][0-9]+)?" /tmp/ga36-version-info.txt | sort -Vu | tail -1)
+              echo "Maximum required GLIBC: \${glibc_max:-none}"
+              echo "Maximum required GLIBCXX: \${glibcxx_max:-none}"
+              test -z "$glibc_max" || test "$(printf "%s\n" "$glibc_max" GLIBC_2.44 | sort -Vu | tail -1)" = GLIBC_2.44
+              test -z "$glibcxx_max" || test "$(printf "%s\n" "$glibcxx_max" GLIBCXX_3.4.34 | sort -Vu | tail -1)" = GLIBCXX_3.4.34
+            '
 
       - name: Assemble HOME installer and source
         run: |
