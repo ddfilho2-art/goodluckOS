@@ -48,6 +48,8 @@ jobs:
           sh -n rootfs/board/my-device/retroarch-softpipe.sh
           sh -n home/overlay/.local/share/ga36-control-center/launch.sh
           sh -n home/overlay/.local/share/ga36-control-center/ga36-diagnostics-suite.sh
+          sh -n rootfs/board/my-device/rootfs-overlay/usr/local/sbin/request-home-resize
+          grep -Fq 'request-home-resize' rootfs/board/my-device/rootfs-overlay/etc/doas.conf
           ! grep -q '^TERMINAL=' home/overlay/.local/share/applications/ga36-control-center.puppy
           grep -Fq 'RUNTIME="/tmp/ga36-control-center-' home/overlay/.local/share/ga36-control-center/launch.sh
           grep -Fq 'VIDEO_BIN_TMP="/tmp/ga36-video-benchmark-$RUN_ID"' home/overlay/.local/share/ga36-control-center/ga36-diagnostics-suite.sh

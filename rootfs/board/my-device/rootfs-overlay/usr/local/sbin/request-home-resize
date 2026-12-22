@@ -1,0 +1,13 @@
+#!/bin/sh
+# Privilege-limited helper: request HOME resize at the next boot.
+# The partition work itself is performed by the root init script S01resize-home.
+set -eu
+
+FLAG="/etc/player-flags/.home_resize_requested"
+mkdir -p /etc/player-flags
+if [ ! -e "$FLAG" ]; then
+    umask 022
+    : > "$FLAG"
+fi
+sync
+exit 0
