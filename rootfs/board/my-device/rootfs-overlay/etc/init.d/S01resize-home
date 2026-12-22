@@ -90,10 +90,10 @@ if ! umount "$MOUNT_POINT" >>"$LOG" 2>&1; then
 fi
 HOME_UNMOUNTED=1
 
-# The device argument is already the partition (/dev/mmcblk0p2). -n is only
-# for disk-image/loop/ram inputs and must not be passed for a real partition.
-log "Running fatresize in-place on $PART; no mkfs, tar backup or file restore."
-if ! fatresize -f -p -s max "$PART" >>"$LOG" 2>&1; then
+# Pass partition 2 explicitly. fatresize's upstream autodetection can
+# mistake /dev/mmcblk0p2's parent disk for partition 1 on MMC devices.
+log "Running fatresize in-place on $PART_NUM ($PART); no mkfs, tar backup or file restore."
+if ! fatresize -f -p -s max -n "$PART_NUM" "$PART" >>"$LOG" 2>&1; then
     log "ERROR: fatresize failed; HOME was not reformatted."
     exit 1
 fi
