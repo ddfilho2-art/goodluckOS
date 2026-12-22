@@ -5,7 +5,7 @@ Imagem de teste para GA36-MB A33 Gecko com painel Panel 1.
 ## Componentes
 - Base oficial GoodLuckOS A33 Panel 1, mantendo MBR e geometria original.
 - Bootloader recuperado do prefixo stock oficial GA36-MB A33 Gecko.
-- Kernel Linux 7.2.9 e Device Tree ga36mb-a33-panel1.dtb.
+- Kernel Linux 7.3.8 e Device Tree ga36mb-a33-panel1.dtb.
 - Rootfs Buildroot 2026.11 e HOME do mesmo commit.
 - Mesa 26.2.8 Lima + Softpipe integrada isoladamente em /opt/goodluckos-gpu.
 - RetroArch padrão preservado; atalho experimental separado para Lima.
