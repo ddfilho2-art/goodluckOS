@@ -625,13 +625,13 @@ static int jd9366_probe(struct mipi_dsi_device *dsi)
 
 		    ret = regulator_disable(ctx->supply);
 		    if (ret < 0) {
-			    dev_err(dev, "failed to disable panel supply during retry: %d\\n", ret);
+			    dev_err(dev, "failed to disable panel supply during retry: %d\n", ret);
 			    return ret;
 		    }
 		    msleep(20);
 		    ret = regulator_enable(ctx->supply);
 		    if (ret < 0) {
-			    dev_err(dev, "failed to re-enable panel supply during retry: %d\\n", ret);
+			    dev_err(dev, "failed to re-enable panel supply during retry: %d\n", ret);
 			    return ret;
 		    }
 		    msleep(20);
