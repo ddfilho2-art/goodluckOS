@@ -1,0 +1,25 @@
+# GA36 Control Center — baseline e integração
+
+## Sequência de validação
+
+A integração é construída em duas etapas de validação sem alterar o cartão original:
+
+1. Instalar apenas o overlay HOME de baseline no sistema atualmente em uso.
+2. Executar a bateria gráfica no menu System > GA36 Control Center e guardar `/home/player/GA36-diagnostics.txt`.
+3. Somente depois da captura baseline, instalar a imagem integrada A33 Gecko / Panel 1.
+4. Repetir a mesma bateria para comparar os resultados.
+
+## O que a bateria registra
+
+- Identificação de CPU, kernel, distribuição, RAM, CMA e swap.
+- Nós DRM, driver Lima, GPU devfreq e telemetria cumulativa de GPU quando disponível.
+- EGL/GLES2 em caminho GBM/surfaceless, Softpipe comparável e capacidade GLES3 separada.
+- Testes de shader alpha direto e variante segura, precisão fragment highp e render off-screen.
+- Na imagem integrada, decodificação de H.264 pelo V4L2 stateless/Cedrus e por OpenH264/CPU.
+- Snapshots antes e depois para identificar mudanças em CMA, dispositivos e mensagens do kernel.
+
+## Interpretação
+
+`PASS`, `FAIL` e `SKIP` são registrados por etapa. Uma etapa ausente não recebe pontuação zero nem é tratada como sucesso. O renderer real do contexto EGL/GLES é registrado para impedir que Softpipe seja confundido com Lima.
+
+O aplicativo é gráfico e permanece aberto durante a bateria. Não abre terminal, não altera frequências, governor, tensões, drivers, kernel ou partições. A validação física continua pendente até a execução no console.
