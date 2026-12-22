@@ -1,6 +1,6 @@
 #!/bin/sh
-# Usage: run-egl-probes.sh [DRM_NODE] [LOG_PATH]
-# Tests each DRM node until it finds Lima; Softpipe is tested independently.
+# Automated, comparable EGL/GLES diagnostics for the GA36-MB A33.
+# Lima is tested through both the sun4i KMSRO/GBM window path and render-only paths.
 set -u
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -9,7 +9,6 @@ PROBE=${PROBE:-"$SCRIPT_DIR/egl-gles-probe"}
 REQUESTED_NODE=${1:-}
 LOG=${2:-/tmp/goodluckos-lima-egl-probe.log}
 DRM_INFO=${DRM_INFO:-"$PREFIX/bin/drm_info"}
-FAIL=0
 LIMA_PASS=0
 
 [ -x "$PROBE" ] || { echo "Probe missing: $PROBE" >&2; exit 2; }
@@ -26,15 +25,18 @@ mkdir -p "$MESA_SHADER_CACHE_DIR" 2>/dev/null || true
     echo "CMDLINE=$(cat /proc/cmdline 2>/dev/null)"
     echo "PREFIX=$PREFIX"
     echo "MESA_SHADER_CACHE_DIR=$MESA_SHADER_CACHE_DIR"
-    echo "--- MEMORY ---"
-    cat /proc/meminfo 2>/dev/null
+    echo "--- MEMORY / CMA ---"
+    grep -E '^(MemTotal|MemAvailable|CmaTotal|CmaFree):' /proc/meminfo 2>/dev/null || cat /proc/meminfo 2>/dev/null
     echo "--- DRM NODES ---"
     ls -l /dev/dri 2>&1
     echo "--- DRM INFO ---"
-    if [ -x "$DRM_INFO" ]; then "$DRM_INFO" 2>&1; elif command -v drm_info >/dev/null 2>&1; then drm_info 2>&1; else echo "drm_info unavailable"; fi
-    echo "--- LIMA KERNEL MESSAGES ---"
-    dmesg 2>/dev/null | grep -iE 'lima|sun4i-drm|gpu' | tail -n 80 || true
-} > "$LOG"
+    if [ -x "$DRM_INFO" ]; then "$DRM_INFO" 2>&1
+    elif command -v drm_info >/dev/null 2>&1; then drm_info 2>&1
+    else echo "drm_info unavailable"
+    fi
+    echo "--- LIMA / SUN4I / CEDRUS KERNEL MESSAGES ---"
+    dmesg 2>/dev/null | grep -iE 'lima|sun4i-drm|gpu|cedrus|video.engine|v4l2' | tail -n 120 || true
+} > "$LOG" 2>&1
 
 run_case() {
     name=$1
@@ -50,40 +52,64 @@ run_case() {
             echo "EXIT_CODE=$result"
             return "$result"
         fi
-    } >> "$LOG"
+    } >> "$LOG" 2>&1
 }
 
-# Do not inherit a software-only override into the hardware test.
-unset LIBGL_ALWAYS_SOFTWARE
+# Do not inherit software-only variables or stale driver overrides.
+unset LIBGL_ALWAYS_SOFTWARE MESA_LOADER_DRIVER_OVERRIDE GALLIUM_DRIVER 2>/dev/null || true
+
+try_lima() {
+    node=$1
+    mode=$2
+    label=$3
+    if [ "$mode" = "window" ]; then
+        run_case "$label" env GALLIUM_DRIVER=lima \
+            "$PROBE" --gbm "$node" --window --es2 --expect-renderer Mali400
+    else
+        run_case "$label" env GALLIUM_DRIVER=lima \
+            "$PROBE" --gbm "$node" --surfaceless --es2 --expect-renderer Mali400
+    fi
+}
 
 if [ -n "$REQUESTED_NODE" ]; then
-    CANDIDATES=$REQUESTED_NODE
-else
-    CANDIDATES=""
-    for candidate in /dev/dri/renderD* /dev/dri/card*; do
-        [ -e "$candidate" ] && CANDIDATES="$CANDIDATES $candidate"
-    done
-fi
-
-for node in $CANDIDATES; do
-    if run_case "LIMA / GBM-DRM / GLES2 / $node" env GALLIUM_DRIVER=lima \
-        "$PROBE" --gbm "$node" --es2 --expect-renderer Mali400; then
-        LIMA_PASS=1
-        echo "LIMA_SELECTED_DRM_NODE=$node" >> "$LOG"
-        break
+    if [ "$REQUESTED_NODE" = "/dev/dri/card1" ]; then
+        try_lima "$REQUESTED_NODE" window "LIMA KMSRO / SUN4I-DRM / GBM WINDOW / $REQUESTED_NODE" && LIMA_PASS=1
+    else
+        try_lima "$REQUESTED_NODE" surfaceless "LIMA GBM SURFACELESS / $REQUESTED_NODE" && LIMA_PASS=1
     fi
-done
+else
+    # card1 is sun4i-drm, the display side of the Lima + KMSRO arrangement.
+    if [ -e /dev/dri/card1 ]; then
+        try_lima /dev/dri/card1 window "LIMA KMSRO / SUN4I-DRM / GBM WINDOW / card1" && LIMA_PASS=1
+    fi
+    # Render node: use GBM with a surfaceless EGL context, not a display surface.
+    if [ "$LIMA_PASS" -ne 1 ] && [ -e /dev/dri/renderD128 ]; then
+        try_lima /dev/dri/renderD128 surfaceless "LIMA GBM / RENDER NODE / SURFACELESS" && LIMA_PASS=1
+    fi
+    # Direct card0 remains a diagnostic fallback, not the preferred scanout path.
+    if [ "$LIMA_PASS" -ne 1 ] && [ -e /dev/dri/card0 ]; then
+        try_lima /dev/dri/card0 surfaceless "LIMA DIRECT CARD0 / SURFACELESS" && LIMA_PASS=1
+    fi
+fi
 
 if [ "$LIMA_PASS" -ne 1 ]; then
-    echo "ERROR=no DRM node produced a passing Mali400/Lima GLES2 result" >> "$LOG"
-    FAIL=1
+    echo "ERROR=no passing Mali400/Lima GLES2 context in KMSRO/GBM or render-only paths" >> "$LOG"
 fi
 
-if ! run_case "SOFTPIPE / SURFACELESS / GLES3" env \
+# Software baseline uses the same GLES 2 API and pixel readback.
+run_case "SOFTPIPE / SURFACELESS / GLES2 COMPARISON" env \
     LIBGL_ALWAYS_SOFTWARE=true GALLIUM_DRIVER=softpipe \
-    "$PROBE" --surfaceless --es3 --expect-renderer softpipe; then
-    FAIL=1
-fi
+    "$PROBE" --surfaceless --es2 --expect-renderer softpipe
 
+# GLES 3 is a separate Softpipe capability test, not a direct Lima comparison.
+run_case "SOFTPIPE / SURFACELESS / GLES3 CAPABILITY" env \
+    LIBGL_ALWAYS_SOFTWARE=true GALLIUM_DRIVER=softpipe \
+    "$PROBE" --surfaceless --es3 --expect-renderer softpipe
+
+if [ "$LIMA_PASS" -eq 1 ]; then
+    echo "LIMA_RESULT=PASS" >> "$LOG"
+else
+    echo "LIMA_RESULT=FAIL_OR_UNAVAILABLE" >> "$LOG"
+fi
 echo "Log saved to: $LOG"
-exit "$FAIL"
+[ "$LIMA_PASS" -eq 1 ]
