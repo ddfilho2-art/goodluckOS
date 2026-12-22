@@ -1,0 +1,134 @@
+name: Build GA36 GUI Benchmark A33 Panel 1
+
+on:
+  push:
+    branches:
+      - feature/ga36-benchmark-gui
+    paths:
+      - 'tools/ga36-benchmark-gui/src/ga36-benchmark-gui.cpp'
+      - '.github/workflows/build-ga36-benchmark-gui.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Buildroot 2026.11 target toolchain and system libraries
+        working-directory: rootfs
+        run: |
+          set -euo pipefail
+          docker compose run --build --rm goodluck-builder bash -lc \
+            "/src/scripts/configure.sh && /src/scripts/build.sh"
+
+      - name: Compile GUI against the exact GoodLuckOS Buildroot sysroot
+        run: |
+          set -euo pipefail
+          SYSROOT="$GITHUB_WORKSPACE/rootfs/out/host/arm-buildroot-linux-gnueabihf/sysroot"
+          CXX="$GITHUB_WORKSPACE/rootfs/out/host/bin/arm-buildroot-linux-gnueabihf-g++"
+          SRC="$GITHUB_WORKSPACE/tools/ga36-benchmark-gui/src/ga36-benchmark-gui.cpp"
+          OUT="$GITHUB_WORKSPACE/dist/package/.local/bin/ga36-benchmark-gui"
+          test -x "$CXX"
+          test -s "$SYSROOT/usr/include/SDL2/SDL.h"
+          test -s "$SYSROOT/usr/include/SDL2/SDL_ttf.h"
+          mkdir -p "$(dirname "$OUT")"
+          "$CXX" --sysroot="$SYSROOT" -std=c++17 -O2 -Wall -Wextra \
+            -I"$SYSROOT/usr/include" "$SRC" \
+            -L"$SYSROOT/usr/lib" \
+            -Wl,-rpath-link,"$SYSROOT/usr/lib" \
+            -Wl,-rpath-link,"$SYSROOT/lib" \
+            -lSDL2 -lSDL2_ttf -pthread -o "$OUT"
+          file "$OUT"
+          readelf -h "$OUT" | grep -E 'Class:.*ELF32|Machine:.*ARM'
+          readelf -d "$OUT" | grep -E 'libSDL2|libstdc\+\+'
+          chmod 0755 "$OUT"
+
+      - name: Assemble HOME installer and source
+        run: |
+          set -euo pipefail
+          mkdir -p dist/package/.local/share/applications dist/package/SOURCE
+          cat > dist/package/.local/share/applications/ga36-benchmark-gui.puppy <<'APP'
+          [ENTRY]
+          CATEGORY=System
+          NAME=GA36 Diagnostico
+          DESCRIPTION=Dados do sistema, testes opcionais e relatorio TXT na raiz da HOME.
+          COMMAND=/home/player/.local/bin/ga36-benchmark-gui
+          APP
+          cp tools/ga36-benchmark-gui/src/ga36-benchmark-gui.cpp dist/package/SOURCE/
+          cat > dist/package/INSTALAR_NO_HOME.ps1 <<'PS1'
+          $ErrorActionPreference = 'Stop'
+          $payload = Join-Path $PSScriptRoot 'package'
+          if (-not (Test-Path (Join-Path $payload '.local\bin\ga36-benchmark-gui'))) { throw 'Executavel GA36 nao encontrado no pacote.' }
+          $vol = Get-Volume | Where-Object { $_.FileSystemLabel -eq 'HOME' -and $_.DriveLetter } | Select-Object -First 1
+          if (-not $vol) { throw 'Particao HOME nao encontrada. Conecte o microSD e confirme o rotulo HOME.' }
+          $root = "$($vol.DriveLetter):\"
+          $binDir = Join-Path $root '.local\bin'
+          $appDir = Join-Path $root '.local\share\applications'
+          New-Item -ItemType Directory -Force -Path $binDir,$appDir | Out-Null
+          Copy-Item (Join-Path $payload '.local\bin\ga36-benchmark-gui') (Join-Path $binDir 'ga36-benchmark-gui') -Force
+          Copy-Item (Join-Path $payload '.local\share\applications\ga36-benchmark-gui.puppy') $appDir -Force
+          Set-Content -Path (Join-Path $root 'GA36-BENCHMARK-GUI-INSTALLED.txt') -Encoding UTF8 -Value @('GA36 GUI Benchmark installed','Menu: System > GA36 Diagnostico','Report: GA36-BENCHMARK-REPORT.txt','Details: GA36-BENCHMARK-DETAILS.txt','Status: GA36-BENCHMARK-STATUS.txt','Log: GA36-BENCHMARK-EXECUTION.log')
+          if (-not (Test-Path (Join-Path $binDir 'ga36-benchmark-gui'))) { throw 'Verificacao do executavel falhou.' }
+          Write-Host "Aplicacao instalada em $root" -ForegroundColor Green
+          PS1
+          cat > dist/package/INSTALAR_NO_HOME.bat <<'BAT'
+          @echo off
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0INSTALAR_NO_HOME.ps1"
+          echo.
+          pause
+          BAT
+          cat > dist/package/LEIA-ME.txt <<'TXT'
+          GA36 GUI BENCHMARK - GOODLUCKOS A33 GECKO PANEL 1
+
+          COMO INSTALAR
+          1. Extraia o ZIP no Windows.
+          2. Conecte o microSD e localize a particao HOME.
+          3. Execute INSTALAR_NO_HOME.bat.
+          4. Ejete o microSD com seguranca e ligue o console.
+          5. No Puppy, abra System > GA36 Diagnostico.
+
+          COMO USAR
+          - Ao abrir, a janela mostra os dados basicos do sistema e grava um relatorio inicial.
+          - Selecione EXECUTAR TESTES e pressione A para preencher os resultados adicionais.
+          - SALVAR RELATORIO TXT grava novamente os resultados atuais.
+          - Use o direcional para trocar a selecao e B para sair.
+
+          ARQUIVOS NA RAIZ DA HOME
+          GA36-BENCHMARK-REPORT.txt
+          GA36-BENCHMARK-DETAILS.txt
+          GA36-BENCHMARK-STATUS.txt
+          GA36-BENCHMARK-EXECUTION.log
+          Em caso de falha ao abrir a janela: GA36-BENCHMARK-APP-ERROR.txt
+
+          TESTES V1
+          CPU: carga aritmetica curta de duracao fixa.
+          Memoria: verificacao simples de leitura/escrita em 8 MiB.
+          Grafico: taxa de apresentacao de quadros SDL2 e nome do renderer.
+          A renderizacao SDL2 nao e teste de decodificacao de video. O modulo de video sera adicionado separadamente.
+
+          A aplicacao foi compilada com o toolchain e sysroot Buildroot do GoodLuckOS desta branch.
+          A validacao de compilacao/ABI ocorre no GitHub Actions. O teste final de abertura exige o console fisico.
+          TXT
+          cd dist
+          zip -qr GA36_Benchmark_GUI_A33_Panel1_v1.zip package
+          sha256sum GA36_Benchmark_GUI_A33_Panel1_v1.zip > GA36_Benchmark_GUI_A33_Panel1_v1.zip.sha256
+          unzip -t GA36_Benchmark_GUI_A33_Panel1_v1.zip
+
+      - name: Upload GUI installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: GA36-Benchmark-GUI-A33-Panel1-v1
+          path: |
+            dist/GA36_Benchmark_GUI_A33_Panel1_v1.zip
+            dist/GA36_Benchmark_GUI_A33_Panel1_v1.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
