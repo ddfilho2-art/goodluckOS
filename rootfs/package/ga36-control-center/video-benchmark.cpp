@@ -195,7 +195,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    GstElement* decoderFactory = gst_element_factory_find(decoder.c_str());
+    GstElementFactory* decoderFactory = gst_element_factory_find(decoder.c_str());
     std::string error;
     if (!decoderFactory) {
         error = "Decodificador " + decoder + " nao foi registrado pelo GStreamer. Verifique plugin, driver e dispositivos V4L2.";
