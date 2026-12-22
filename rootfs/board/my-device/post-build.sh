@@ -22,4 +22,8 @@ if [ -f "$TARGET_DIR/etc/init.d/S10triggerhappy" ]; then
     mv ${TARGET_DIR}/etc/init.d/S10triggerhappy ${TARGET_DIR}/etc/init.d/S99triggerhappy
 fi
 
-mkdir -p ${TARGET_DIR}/etc/player-flags
+mkdir -p "${TARGET_DIR}/etc/player-flags"
+# Player-owned request/status directory: the resize-home GUI runs as UID/GID 1000
+# and must be able to create or cancel its reboot request without unrestricted doas.
+chown 1000:1000 "${TARGET_DIR}/etc/player-flags"
+chmod 0755 "${TARGET_DIR}/etc/player-flags"

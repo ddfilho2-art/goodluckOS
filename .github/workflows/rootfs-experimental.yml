@@ -46,6 +46,11 @@ jobs:
           sh -n rootfs/board/my-device/gpu-probe.sh
           sh -n rootfs/board/my-device/retroarch-lima.sh
           sh -n rootfs/board/my-device/retroarch-softpipe.sh
+          sh -n rootfs/board/my-device/post-build.sh
+          grep -Fq 'chown 1000:1000 "${TARGET_DIR}/etc/player-flags"' rootfs/board/my-device/post-build.sh
+          grep -Fq 'NAME=Resize HOME Partition' rootfs/board/my-device/rootfs-overlay/usr/share/puppy/apps.puppy
+          grep -Fq 'COMMAND=resize-home' rootfs/board/my-device/rootfs-overlay/usr/share/puppy/apps.puppy
+          grep -Fq 'BR2_PACKAGE_RESIZE_HOME=y' rootfs/configs/goodluck_defconfig
           sh -n home/overlay/.local/share/ga36-control-center/launch.sh
           sh -n home/overlay/.local/share/ga36-control-center/ga36-diagnostics-suite.sh
           ! grep -q '^TERMINAL=' home/overlay/.local/share/applications/ga36-control-center.puppy

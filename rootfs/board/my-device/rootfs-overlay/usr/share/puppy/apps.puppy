@@ -28,6 +28,13 @@ ICON=/usr/share/icons/system-settings.png
 
 [ENTRY]
 CATEGORY=System
+NAME=Resize HOME Partition
+DESCRIPTION=Expand the HOME partition to use the remaining space on the microSD card. Back up HOME before continuing.
+COMMAND=resize-home
+ICON=/usr/share/icons/resize-home.png
+
+[ENTRY]
+CATEGORY=System
 NAME=User Guide
 DESCRIPTION=Learn how to use goodluckOS
 TERMINAL=1
