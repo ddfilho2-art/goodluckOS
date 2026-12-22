@@ -49,6 +49,11 @@ jobs:
           sh -n rootfs/board/my-device/retroarch-lima.sh
           sh -n rootfs/board/my-device/retroarch-softpipe.sh
           sh -n rootfs/board/my-device/post-build.sh
+          sh -n rootfs/board/my-device/rootfs-overlay/etc/init.d/S01resize-home
+          grep -Fq 'fatresize -f -p -s max -n "$PART_NUM" "$PART"' rootfs/board/my-device/rootfs-overlay/etc/init.d/S01resize-home
+          ! grep -Eq 'mkfs\.vfat|sfdisk -N|tar -cf|tar -xf' rootfs/board/my-device/rootfs-overlay/etc/init.d/S01resize-home
+          grep -Fq 'BR2_PACKAGE_PARTED=y' rootfs/configs/goodluck_defconfig
+          grep -Fq 'BR2_PACKAGE_FATRESIZE=y' rootfs/configs/goodluck_defconfig
           grep -Fq 'chown 1000:1000 "${TARGET_DIR}/etc/player-flags"' rootfs/board/my-device/post-build.sh
           grep -Fq 'NAME=Resize HOME Partition' rootfs/board/my-device/rootfs-overlay/usr/share/puppy/apps.puppy
           grep -Fq 'COMMAND=resize-home' rootfs/board/my-device/rootfs-overlay/usr/share/puppy/apps.puppy
@@ -115,6 +120,7 @@ jobs:
           grep -Fxq './usr/bin/ga36-control-center' /tmp/rootfs-list.txt
           grep -Fxq './usr/bin/ga36-gpu-benchmark' /tmp/rootfs-list.txt
           grep -Fxq './usr/bin/ga36-video-benchmark' /tmp/rootfs-list.txt
+          grep -Fxq './usr/sbin/fatresize' /tmp/rootfs-list.txt
           grep -Fxq './usr/bin/egl-gles-probe' /tmp/rootfs-list.txt
           grep -Fxq './usr/bin/run-egl-probes.sh' /tmp/rootfs-list.txt
           tar -tvf out/images/rootfs.tar > /tmp/rootfs-verbose.txt

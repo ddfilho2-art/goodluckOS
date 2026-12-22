@@ -82,3 +82,12 @@ O run #162 já concluiu com sucesso o job do kernel; o job Buildroot ainda estav
 ### Preservação do kernel 7.3.8 — revisão de integração (22/12/2026)
 
 A comparação com o ramo `build/ga36-panel1-recovery` confirmou que o kernel instalado/funcional do projeto é Linux v7.3.8. A imagem integrada foi ajustada para preservar essa versão, evitando downgrade para v7.2.9. Os arquivos upstream Lima `lima_devfreq.c`, `lima_devfreq.h` e `lima_drv.c` são byte a byte idênticos entre v7.2.9 e v7.3.8; o patch de telemetria continua aplicável. O patch AXP20x foi trocado pela versão já usada na build v7.3.8. Driver de painel, gamepad e DTS A33 Panel 1 também foram confirmados idênticos.
+
+
+## Correção crítica do redimensionamento HOME — 22/12/2026
+
+A revisão identificou que a rotina anterior ampliava a partição, executava `mkfs.vfat` e tentava restaurar um tar temporário em `/tmp` (tmpfs de 64 MiB). Essa sequência era desnecessariamente destrutiva e poderia perder arquivos em caso de interrupção ou falha de restauração.
+
+A implementação foi substituída por `fatresize` (libparted), que amplia a partição FAT16/FAT32 e o sistema de arquivos em lugar, sem formatar HOME. O init valida que /home/player esteja montado a partir de /dev/mmcblk0p2, desmonta a partição, executa o redimensionamento, atualiza a tabela de partições no kernel, remonta por fstab e confere a capacidade final. Em cartão nominal de 256 GB, a rotina só declara sucesso se HOME expuser pelo menos 230 GB decimais. Se houver falha após a desmontagem, tenta disponibilizar o filesystem existente somente para leitura; nunca cria um FAT novo.
+
+A compilação passa a incluir parted + fatresize, com verificações estáticas para impedir o retorno acidental de mkfs, tar ou sfdisk à rotina. A nova compilação e a verificação do artefato ainda precisam concluir antes de liberar a imagem para gravação.

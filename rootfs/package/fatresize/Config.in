@@ -1,0 +1,9 @@
+config BR2_PACKAGE_FATRESIZE
+	bool "fatresize"
+	depends on BR2_PACKAGE_PARTED
+	help
+	  Non-destructive in-place resizer for FAT16/FAT32 filesystems.
+	  Used by the GoodLuckOS first-boot HOME partition expansion.
+
+comment "fatresize needs GNU parted"
+	depends on !BR2_PACKAGE_PARTED

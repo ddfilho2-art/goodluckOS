@@ -256,10 +256,10 @@ Page render_confirm(AppState& state) {
 
     center_text("Are you sure?");
     ImGui::Spacing();
-    center_wrapped("You will gain " + human_size_kb(state.stats.free_unallocated_kb) +
-                    " after resizing. This backs up your files, expands the partition "
-                    "to fill the card, reformats it, and restores your files. The "
-                    "device will reboot to do this.");
+    center_wrapped("HOME will gain up to " + human_size_kb(state.stats.free_unallocated_kb) +
+                    " of capacity. The partition and FAT32 filesystem are expanded "
+                    "in place without formatting HOME. Keep the console powered and "
+                    "do not remove the microSD card. The device will reboot to do this.");
 
     if (state.stats.free_unallocated_kb == 0) {
         ImGui::Spacing();
