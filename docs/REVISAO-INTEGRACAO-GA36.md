@@ -38,7 +38,7 @@ Também verifica a cadeia de instalação:
 - O teste EGL off-screen confere o pixel renderizado; ausência de erro GL, sozinha, não basta.
 - O Control Center enumera todos os nós DRM, inclusive render nodes.
 - A prévia de relatório é limitada ao trecho final para não sobrecarregar a interface.
-- O CI confere os plugins GStreamer no rootfs, a arquitetura ARM dos binários, o perfil do vídeo e os arquivos dentro do HOME.
+- A revisão dos artefatos confere os plugins GStreamer no rootfs, a arquitetura ARM dos binários, o perfil do vídeo e os arquivos dentro do HOME.
 - A construção da imagem verifica também o conteúdo já gravado nas duas partições, e não apenas os arquivos de entrada do empacotamento.
 
 ## 4. Baseline e comparação
@@ -66,3 +66,8 @@ A compilação não prova aceleração Mali-400, estabilidade do painel, áudio,
 ## Nota de validação do workflow
 
 A asserção de duração do clipe foi corrigida para manter a etapa YAML válida. A próxima execução deve validar novamente os jobs completos de Buildroot, kernel, HOME e imagem; não considerar as tentativas sem jobs como aprovação.
+
+
+## Estado do workflow de compilação
+
+As tentativas #163 a #166 encerraram antes de criar jobs. Para não tratar esse problema de CI como erro de código, a definição de workflow foi restaurada para a versão que iniciou corretamente o run #162. As verificações adicionais de artefatos ficam registradas nesta revisão e serão conferidas na saída real da compilação. O código endurecido nesta revisão ainda precisa passar por uma compilação nova.
