@@ -265,7 +265,7 @@ Page render_confirm(AppState& state) {
         ImGui::Spacing();
         center_text_colored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f),
             "Heads up: there's no unused space left to reclaim.");
-        center_wrapped("You probably don't need to do this, but it's safe to run anyway.");
+        center_wrapped("The partition already reaches the end of the card. The utility will check whether the FAT32 filesystem itself still needs to grow.");
     }
 
     anchor_to_bottom(kButtonHeight);
