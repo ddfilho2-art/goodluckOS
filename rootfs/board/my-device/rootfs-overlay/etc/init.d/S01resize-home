@@ -80,7 +80,7 @@ NEED_RESIZE=0
 [ "$FREE_KB" -ge 8192 ] && NEED_RESIZE=1
 [ "$PART_SIZE_KB" -gt $((FS_SIZE_KB + 8192)) ] && NEED_RESIZE=1
 if [ "$NEED_RESIZE" -eq 0 ]; then
-    if [ "$DISK_KB" -ge 244140625 ] && [ "$FS_SIZE_KB" -lt 224609375 ]; then
+    if [ "$DISK_KB" -ge 244140625 ] && [ "$FS_SIZE_KB" -lt 241172480 ]; then
         log "ERROR: 256 GB-class card has no remaining partition space, but HOME is below 230 GB."
         exit 1
     fi
@@ -127,9 +127,9 @@ if [ "$MOUNTED_KB" -le "$FS_SIZE_KB" ]; then
     exit 1
 fi
 
-# 256 GB decimal card: require at least 230 GB decimal available to Windows.
-if [ "$DISK_KB" -ge 244140625 ] && [ "$MOUNTED_KB" -lt 224609375 ]; then
-    log "ERROR: HOME mounted, but capacity is below 230 GB decimal."
+# 256 GB decimal card: require at least 230 GiB as displayed by Windows Explorer.
+if [ "$DISK_KB" -ge 244140625 ] && [ "$MOUNTED_KB" -lt 241172480 ]; then
+    log "ERROR: HOME mounted, but capacity is below 230 GiB (Windows Explorer display)."
     exit 1
 fi
 sync
