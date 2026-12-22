@@ -57,6 +57,8 @@ jobs:
           sh -n home/overlay/.local/share/ga36-control-center/ga36-diagnostics-suite.sh
           sh -n rootfs/board/my-device/rootfs-overlay/usr/local/sbin/goodluckos-set-gpu-driver
           sh -n rootfs/board/my-device/rootfs-overlay/etc/profile.d/gpu-driver.sh
+          grep -Fq 'permit nopass player as root cmd /usr/local/sbin/goodluckos-set-gpu-driver' rootfs/board/my-device/rootfs-overlay/etc/doas.conf
+          grep -Fxq 'stock' home/overlay/.local/share/goodluckos/gpu-driver-profile.txt
           grep -Fq 'TOTAL_STAGES=5' home/overlay/.local/share/ga36-control-center/ga36-diagnostics-suite.sh
           grep -Fq 'progressFraction' rootfs/package/ga36-control-center/ga36-control-center.cpp
           grep -Fq 'percent / 100.0f' rootfs/package/ga36-control-center/ga36-control-center.cpp

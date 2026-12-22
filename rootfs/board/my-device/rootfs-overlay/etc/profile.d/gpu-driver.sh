@@ -11,6 +11,8 @@ case "$GPU_PROFILE" in
         GPU_PREFIX=/opt/goodluckos-gpu/current/usr
         if [ -s "$GPU_PREFIX/lib/libgallium-26.2.8.so" ] &&
            [ -s "$GPU_PREFIX/lib/dri/libdril_dri.so" ] &&
+           [ -e "$GPU_PREFIX/lib/dri/lima_dri.so" ] &&
+           [ -e "$GPU_PREFIX/lib/dri/swrast_dri.so" ] &&
            [ -s "$GPU_PREFIX/lib/gbm/dri_gbm.so" ]; then
             export MESA_PREFIX="$GPU_PREFIX"
             export LD_LIBRARY_PATH="$GPU_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"

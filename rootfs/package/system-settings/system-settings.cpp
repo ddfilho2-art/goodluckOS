@@ -51,7 +51,10 @@ std::string get_configured_gpu_profile() {
     if (!std::getline(file, profile)) return "stock";
     if (profile == "stock") return profile;
     if ((profile == "lima" || profile == "softpipe") &&
-        access("/opt/goodluckos-gpu/current/usr/lib/libgallium-26.2.8.so", R_OK) == 0) return profile;
+        access("/opt/goodluckos-gpu/current/usr/lib/libgallium-26.2.8.so", R_OK) == 0 &&
+        access("/opt/goodluckos-gpu/current/usr/lib/dri/lima_dri.so", R_OK) == 0 &&
+        access("/opt/goodluckos-gpu/current/usr/lib/dri/swrast_dri.so", R_OK) == 0 &&
+        access("/opt/goodluckos-gpu/current/usr/lib/gbm/dri_gbm.so", R_OK) == 0) return profile;
     return "stock";
 }
 int save_gpu_profile(const std::string& profile) {
