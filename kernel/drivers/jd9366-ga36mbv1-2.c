@@ -623,10 +623,18 @@ static int jd9366_probe(struct mipi_dsi_device *dsi)
 	    int i = 0;
 		for (i=0; i<4; i++) {
 
-		    regulator_disable(ctx->supply);
-			msleep(20);
-            regulator_enable(ctx->supply);
-            msleep(20);
+		    ret = regulator_disable(ctx->supply);
+		    if (ret < 0) {
+			    dev_err(dev, "failed to disable panel supply during retry: %d\\n", ret);
+			    return ret;
+		    }
+		    msleep(20);
+		    ret = regulator_enable(ctx->supply);
+		    if (ret < 0) {
+			    dev_err(dev, "failed to re-enable panel supply during retry: %d\\n", ret);
+			    return ret;
+		    }
+		    msleep(20);
             if (ctx->reset_gpio) {
     			gpiod_set_value_cansleep(ctx->reset_gpio, 1);
     			msleep(20);
