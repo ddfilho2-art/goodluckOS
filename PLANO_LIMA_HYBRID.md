@@ -77,3 +77,8 @@ O Device Tree A33 já contém o nó `allwinner,sun8i-a33-video-engine`; ele não
 - Nenhum resultado de aceleração Mali ou Cedrus será marcado como aprovado antes do teste físico.
 
 O run #162 já concluiu com sucesso o job do kernel; o job Buildroot ainda estava em execução durante esta revisão. A validação física permanece pendente. O redimensionamento de HOME para mais de 230 GB no microSD nominal de 256 GB continua sendo uma etapa gráfica de primeiro boot, conforme o README da imagem.
+
+
+### Preservação do kernel 7.3.8 — revisão de integração (22/12/2026)
+
+A comparação com o ramo `build/ga36-panel1-recovery` confirmou que o kernel instalado/funcional do projeto é Linux v7.3.8. A imagem integrada foi ajustada para preservar essa versão, evitando downgrade para v7.2.9. Os arquivos upstream Lima `lima_devfreq.c`, `lima_devfreq.h` e `lima_drv.c` são byte a byte idênticos entre v7.2.9 e v7.3.8; o patch de telemetria continua aplicável. O patch AXP20x foi trocado pela versão já usada na build v7.3.8. Driver de painel, gamepad e DTS A33 Panel 1 também foram confirmados idênticos.

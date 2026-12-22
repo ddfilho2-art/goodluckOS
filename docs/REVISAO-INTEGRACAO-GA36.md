@@ -18,7 +18,7 @@ Também verifica a cadeia de instalação:
 
 | Área | Verificação exigida |
 |---|---|
-| Kernel | Linux 7.2.9, Lima, Cedrus e dependências V4L2 em built-in |
+| Kernel | Linux 7.3.8, Lima, Cedrus e dependências V4L2 em built-in |
 | Device Tree | nó de vídeo A33 presente e não desabilitado; DTB Panel 1 |
 | Mesa | bibliotecas e driver DRI Lima no prefixo isolado; Softpipe separado |
 | EGL/GLES | identidade real do renderer, pixel readback, shader alpha e desenho off-screen |
@@ -72,3 +72,8 @@ A asserção de duração do clipe foi corrigida para manter a etapa YAML válid
 ## Estado do workflow de compilação
 
 As tentativas #163 a #166 encerraram antes de criar jobs. Para não tratar esse problema de CI como erro de código, a definição de workflow foi restaurada para a versão que iniciou corretamente o run #162. As verificações adicionais de artefatos ficam registradas nesta revisão e serão conferidas na saída real da compilação. O código endurecido nesta revisão ainda precisa passar por uma compilação nova.
+
+
+## Preservação da versão de kernel
+
+A versão candidata foi alinhada ao kernel que já está funcionando no console: Linux v7.3.8. A comparação entre as árvores upstream v7.2.9 e v7.3.8 confirmou que `lima_devfreq.c`, `lima_devfreq.h` e `lima_drv.c` são idênticos, portanto o patch de telemetria Lima pode ser aplicado sem adaptação. Os patches MUSB e ASoC também são idênticos entre os ramos de recuperação e integração. O patch AXP20x foi substituído pela variante específica de v7.3.8, cujo contexto usa `regmap_set_bits`. O driver JD9366, driver do gamepad e DTS Panel 1 são idênticos aos da build de recuperação v7.3.8.

@@ -13,14 +13,14 @@ Clear the flag before cutting the power on AXP221/AXP223.
 diff --git a/drivers/mfd/axp20x.c b/drivers/mfd/axp20x.c
 --- a/drivers/mfd/axp20x.c
 +++ b/drivers/mfd/axp20x.c
-@@ -1252,6 +1252,10 @@
+@@ -1251,6 +1251,10 @@ static int axp20x_power_off(struct sys_off_data *data)
+ 	default:
  		shutdown_reg = AXP20X_OFF_CTRL;
  		break;
  	}
-+
+ 
 +	/* the BSP u-boot skips its charger screen while this holds 0x0e */
 +	if (axp20x->variant == AXP221_ID || axp20x->variant == AXP223_ID)
 +		regmap_write(axp20x->regmap, AXP20X_DATACACHE(11), 0);
- 
- 	regmap_write(axp20x->regmap, shutdown_reg, AXP20X_OFF);
- 
++
+ 	regmap_set_bits(axp20x->regmap, shutdown_reg, AXP20X_OFF);

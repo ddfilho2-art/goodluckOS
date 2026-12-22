@@ -128,7 +128,7 @@ jobs:
 
   build-kernel:
     if: ${{ !contains(github.event.head_commit.message || '', '[image-only]') }}
-    name: Build Linux 7.2.9 A33 Panel 1 kernel
+    name: Build Linux 7.3.8 A33 Panel 1 kernel
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -364,7 +364,7 @@ jobs:
             echo "Commit: $GITHUB_SHA"
             echo "Branch: $GITHUB_REF_NAME"
             echo "Build UTC: $(date -u +%FT%TZ)"
-            echo "Kernel: Linux 7.2.9; android_boot_a33_panel1.img"
+            echo "Kernel: Linux 7.3.8; android_boot_a33_panel1.img"
             echo "Device Tree: ga36mb-a33-panel1.dtb"
             echo "Rootfs: Buildroot 2026.11; base binaries from successful Build #131 artifact (run 50415824138), current menu/doas and Mesa integration applied during assembly"
             echo "Mesa: 26.2.8 (isolated Lima + Softpipe integrated in rootfs)"
