@@ -20,7 +20,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: goodluckos-a33-panel1-release-${{ github.ref }}
+  group: goodluckos-a33-panel1-release-${{ github.ref == 'refs/heads/integration/ga36-suite-next' && github.sha || github.ref }}
   cancel-in-progress: false
 
 jobs:
