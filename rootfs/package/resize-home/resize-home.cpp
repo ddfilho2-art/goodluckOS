@@ -80,12 +80,22 @@ std::string human_size_kb(uint64_t kb) {
 }
 
 bool write_request_flag(std::string& err) {
-    const int rc = std::system("doas /usr/local/sbin/request-home-resize");
-    if (rc != 0) {
-        err = "Could not request HOME resize through the restricted doas helper. "
-              "Check /var/log/messages for the authorization error.";
+    int fd = open(kRequestFlag, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) {
+        err = std::string("Could not create resize-home flag file: ") + strerror(errno);
         return false;
     }
+
+    if (fsync(fd) != 0) {
+        err = std::string("Could not sync resize-home flag file: ") + strerror(errno);
+        close(fd);
+        return false;
+    }
+    if (close(fd) != 0) {
+        err = std::string("Could not close resize-home flag file: ") + strerror(errno);
+        return false;
+    }
+    sync();
     return true;
 }
 
