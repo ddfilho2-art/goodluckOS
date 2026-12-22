@@ -177,7 +177,8 @@ static int test_alpha_blend_variant(const char *label, const char *fragment_sour
         passed = error == GL_NO_ERROR &&
                  pixel[0] >= 116 && pixel[0] <= 140 &&
                  pixel[1] <= 8 &&
-                 pixel[2] >= 112 && pixel[2] <= 142;
+                 pixel[2] >= 112 && pixel[2] <= 142 &&
+                 pixel[3] >= 180 && pixel[3] <= 205;
     }
     printf("%s_RGBA=%u,%u,%u,%u\n", label,
            pixel[0], pixel[1], pixel[2], pixel[3]);
@@ -274,8 +275,15 @@ static int run_offscreen_render_probe(void) {
         printf("OFFSCREEN_DRAW_CALLS=%llu\n",draws);
         printf("OFFSCREEN_DURATION_SECONDS=%.3f\n",elapsed);
         printf("OFFSCREEN_DRAWS_PER_SECOND=%.2f\n",elapsed>0?draws/elapsed:0.0);
+        GLubyte pixel[4] = {0,0,0,0};
+        glReadPixels(64,64,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
         GLenum error=glGetError();
-        passed=(error==GL_NO_ERROR);
+        int pixel_ok = pixel[0] >= 68 && pixel[0] <= 86 &&
+                       pixel[1] >= 190 && pixel[1] <= 218 &&
+                       pixel[2] >= 139 && pixel[2] <= 167 &&
+                       pixel[3] >= 245;
+        passed=(error==GL_NO_ERROR && pixel_ok);
+        printf("OFFSCREEN_PIXEL_RGBA=%u,%u,%u,%u\n",pixel[0],pixel[1],pixel[2],pixel[3]);
         printf("OFFSCREEN_GL_ERROR=0x%04x\n",error);
         printf("OFFSCREEN_BENCHMARK_RESULT=%s\n",passed?"PASS":"FAIL");
     }

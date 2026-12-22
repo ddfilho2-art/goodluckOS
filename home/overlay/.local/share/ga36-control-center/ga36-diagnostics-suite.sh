@@ -9,6 +9,7 @@ REPORT="/home/player/GA36-diagnostics.txt"
 PROGRESS="$APPDIR/diagnostics-progress.txt"
 VIDEO="$APPDIR/media/ga36-test-480p30.mp4"
 RUN_ID="$(date +%Y%m%d-%H%M%S 2>/dev/null || echo unknown-time)"
+VIDEO_RESULTS="$APPDIR/video-results-$RUN_ID.jsonl"
 PASS=0
 FAIL=0
 SKIP=0
@@ -20,7 +21,6 @@ umask 077
 if [ -f "$REPORT" ]; then
     cp -f "$REPORT" "$REPORT.previous" 2>/dev/null || true
 fi
-: > "$REPORT"
 printf 'Preparando diagnostico %s\n' "$RUN_ID" > "$PROGRESS"
 
 if [ -d /opt/goodluckos-gpu/current/usr/lib ]; then
@@ -37,6 +37,16 @@ progress() {
     esac
     printf '%s|%s\n' "$percent" "$message" > "$PROGRESS.tmp" && mv -f "$PROGRESS.tmp" "$PROGRESS"
 }
+if ! : > "$REPORT"; then
+    progress "ERRO: nao foi possivel criar o relatorio TXT em HOME"
+    exit 3
+fi
+if ! ( : > "$LOGDIR/.write-test" ) 2>/dev/null; then
+    progress "ERRO: nao foi possivel gravar os logs em HOME"
+    exit 3
+fi
+rm -f "$LOGDIR/.write-test"
+: > "$VIDEO_RESULTS" 2>/dev/null || true
 section() {
     printf '\n============================================================\n%s\n============================================================\n' "$1" >> "$REPORT"
 }
@@ -212,10 +222,17 @@ if [ -r "$APPDIR/ga36-video-benchmark" ] && [ -s "$VIDEO" ]; then
     VIDEO_BIN_TMP="/tmp/ga36-video-benchmark-$RUN_ID"
     if cp "$APPDIR/ga36-video-benchmark" "$VIDEO_BIN_TMP" && chmod 0755 "$VIDEO_BIN_TMP"; then
         run_stage "Decodificacao H.264 via V4L2 stateless / Cedrus" \
-            "$VIDEO_BIN_TMP" --mode hardware --headless --input "$VIDEO" --output "$APPDIR/video-results.jsonl"
+            "$VIDEO_BIN_TMP" --mode hardware --headless --input "$VIDEO" --output "$VIDEO_RESULTS"
         run_stage "Decodificacao H.264 via OpenH264 / CPU" \
-            "$VIDEO_BIN_TMP" --mode software --headless --input "$VIDEO" --output "$APPDIR/video-results.jsonl"
+            "$VIDEO_BIN_TMP" --mode software --headless --input "$VIDEO" --output "$VIDEO_RESULTS"
         rm -f "$VIDEO_BIN_TMP"
+        if [ -s "$VIDEO_RESULTS" ]; then
+            section "METRICAS DOS TESTES DE VIDEO H.264"
+            cat "$VIDEO_RESULTS" >> "$REPORT"
+        else
+            section "METRICAS DOS TESTES DE VIDEO H.264"
+            echo "STATUS=INDETERMINADO — o benchmark nao gravou resultados JSONL." >> "$REPORT"
+        fi
     else
         FAIL=$((FAIL + 1))
         section "VIDEO H.264"
@@ -228,6 +245,10 @@ fi
 run_stage "Inventario final, CMA e mensagens dos drivers" system_snapshot
 
 section "RESUMO FINAL"
+if [ ! -s "$REPORT" ]; then
+    progress "ERRO: relatorio TXT vazio; verificacao final falhou"
+    exit 4
+fi
 echo "ETAPAS_PASS=$PASS" >> "$REPORT"
 echo "ETAPAS_FAIL=$FAIL" >> "$REPORT"
 echo "ETAPAS_SKIP=$SKIP" >> "$REPORT"

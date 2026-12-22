@@ -182,6 +182,7 @@ RUN ./scripts/config --enable CONFIG_DRM_PANEL_JD9366 && \
     make olddefconfig
 
 RUN make -j$(nproc) zImage dtbs
+RUN fdtget -t s arch/arm/boot/dts/allwinner/ga36mb-a33-panel1.dtb /soc/video-codec@1c0e000 compatible | grep -qx allwinner,sun8i-a33-video-engine
 
 RUN cat arch/arm/boot/zImage arch/arm/boot/dts/allwinner/ga36mb-a23-panel1.dtb > arch/arm/boot/zImage_with_dtb_a23_panel1
 RUN cat arch/arm/boot/zImage arch/arm/boot/dts/allwinner/ga36mb-a23-panel2.dtb > arch/arm/boot/zImage_with_dtb_a23_panel2

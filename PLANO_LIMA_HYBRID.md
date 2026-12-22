@@ -36,3 +36,44 @@ A partição HOME é VFAT montada com `umask=022`, portanto binários nela não 
 
 ### Progresso real na interface
 O arquivo diagnostics-progress.txt transporta percentual + etapa. A interface lê esse estado para atualizar a barra; as etapas SKIP também avançam o progresso e a conclusão chega a 100%, sem barra fixa enganosa.
+
+
+
+## Revisão profunda de integração — 22/12/2026
+
+A revisão agora cobre o caminho completo entre os componentes, e não apenas a compilação isolada.
+
+### Caminho de execução auditado
+
+1. Entrada Puppy no menu System.
+2. Launcher HOME chama o aplicativo e copia o executável para /tmp, pois HOME é FAT32.
+3. Control Center permanece aberto e inicia a suíte de diagnóstico como processo filho.
+4. A suíte gera logs por etapa, atualiza o progresso e grava o relatório TXT na raiz de HOME.
+5. O runner EGL copia o probe para /tmp e testa Lima/Softpipe sem abrir uma segunda janela.
+6. O benchmark GStreamer usa o mesmo vídeo H.264 baseline de 640x480/30 fps para Cedrus e OpenH264.
+7. A imagem final é verificada por dentro: executáveis do rootfs, entrada Puppy, scripts e mídia no HOME.
+
+### Correções e reforços incorporados à revisão
+
+- O benchmark de vídeo deixa de considerar sucesso apenas por ter decodificado um quadro: exige EOS e pelo menos 95% dos quadros esperados, sem descarte intencional pelo appsink.
+- Métricas de hardware e software (decoder, quadros, cobertura, FPS, estimativa de perdas, CPU e temperatura) passam a ser registradas no TXT.
+- A suíte verifica previamente se consegue gravar o relatório e os logs em HOME e acusa erro explícito se o TXT não puder ser criado.
+- O teste EGL off-screen passa a validar os pixels renderizados, não apenas a ausência de erro GL.
+- O Control Center identifica os drivers de todos os nós DRM (cards e render nodes), evitando esconder o driver Lima atrás do driver de display.
+- A prévia do relatório na interface é limitada ao trecho final, evitando carregar um arquivo grande a cada atualização.
+- O CI verifica os plugins GStreamer necessários, a arquitetura ARM dos binários, o perfil do vídeo, os arquivos do HOME e os arquivos realmente presentes nas duas partições da imagem.
+
+### Validação do kernel de vídeo
+
+O Device Tree A33 já contém o nó `allwinner,sun8i-a33-video-engine`; ele não declara `status = "disabled"`, portanto é habilitado por padrão. A compilação também verifica os símbolos Cedrus, V4L2 mem2mem, videobuf2 DMA-contig e SRAM. A presença do driver no kernel não comprova que o hardware decodifica corretamente; isso só será confirmado pelo teste V4L2 no console.
+
+### Critérios para liberar a entrega
+
+- Kernel Panel 1, DTB e configurações validados.
+- Rootfs compilado e com todos os plugins e binários esperados.
+- HOME integrado e pacote HOME-only de baseline verificados separadamente.
+- Imagem montada e conteúdo das partições verificado.
+- Revisão final do diff completo após a compilação, procurando inconsistências de caminho, dependência, permissões, ABI e inicialização.
+- Nenhum resultado de aceleração Mali ou Cedrus será marcado como aprovado antes do teste físico.
+
+O run #162 já concluiu com sucesso o job do kernel; o job Buildroot ainda estava em execução durante esta revisão. A validação física permanece pendente. O redimensionamento de HOME para mais de 230 GB no microSD nominal de 256 GB continua sendo uma etapa gráfica de primeiro boot, conforme o README da imagem.

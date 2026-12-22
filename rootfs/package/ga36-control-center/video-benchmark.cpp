@@ -1,6 +1,6 @@
 /*
  * GA36 video benchmark helper
- * Plays an original 8-second H.264 sample through the selected GStreamer decoder,
+ * Plays an original 6-second H.264 sample through the selected GStreamer decoder,
  * displays the real decoded frames, and records frame cadence and drops.
  * It never changes system configuration, clocks, governors or kernel modules.
  */
@@ -57,24 +57,31 @@ double processCpuSeconds() {
 std::string decoderFor(const std::string& mode) {
     return mode == "hardware" ? "v4l2slh264dec" : "openh264dec";
 }
-void writeResult(const std::string& path, const std::string& mode, const std::string& decoder,
+bool writeResult(const std::string& path, const std::string& mode, const std::string& decoder,
                  int width, int height, long long expected, long long frames, long long dropped,
                  double elapsed, double fps, double maxGapMs, double cpuPercent,
                  double temp, const std::string& result, const std::string& error) {
     std::ofstream out(path.c_str(), std::ios::app);
-    if (!out) return;
+    if (!out) return false;
+    const double coverage = expected > 0 ? (100.0 * frames / expected) : -1.0;
     out << std::fixed << std::setprecision(3)
         << "{\"mode\":\"" << jsonEscape(mode) << "\","
         << "\"decoder\":\"" << jsonEscape(decoder) << "\","
         << "\"width\":" << width << ",\"height\":" << height << ","
         << "\"expected_frames\":" << expected << ",\"frames\":" << frames << ","
+        << "\"coverage_percent\":" << coverage << ","
         << "\"dropped_estimate\":" << dropped << ","
         << "\"elapsed_seconds\":" << elapsed << ",\"fps\":" << fps << ","
         << "\"max_gap_ms\":" << maxGapMs << ",\"cpu_percent\":" << cpuPercent << ","
         << "\"temperature_c\":" << temp << ","
         << "\"result\":\"" << jsonEscape(result) << "\","
         << "\"error\":\"" << jsonEscape(error) << "\"}\n";
+    out.flush();
+    const bool ok = out.good();
+    out.close();
+    return ok && !out.fail();
 }
+
 struct DemuxLink {
     GstElement* parser;
     bool linked;
@@ -130,7 +137,7 @@ void appendDeviceSnapshot(std::string& s) {
 
 int main(int argc, char** argv) {
     std::string mode = "hardware";
-    std::string input = "/home/player/.local/share/ga36-control-center/media/ga36-ship-480p30-h264.mp4";
+    std::string input = "/home/player/.local/share/ga36-control-center/media/ga36-test-480p30.mp4";
     std::string output = "/home/player/.local/share/ga36-control-center/video-results.jsonl";
     bool headless = false;
     for (int i = 1; i < argc; ++i) {
@@ -230,7 +237,7 @@ int main(int argc, char** argv) {
             GstCaps* caps = gst_caps_new_simple("video/x-raw", "format", G_TYPE_STRING, "I420", NULL);
             g_object_set(filter, "caps", caps, NULL);
             gst_caps_unref(caps);
-            g_object_set(sink, "sync", TRUE, "max-buffers", 2u, "drop", TRUE, "emit-signals", FALSE, NULL);
+            g_object_set(sink, "sync", TRUE, "max-buffers", 2u, "drop", FALSE, "emit-signals", FALSE, NULL);
             gst_app_sink_set_wait_on_eos(sink, FALSE);
             gst_bin_add_many(GST_BIN(pipeline), source, demux, parser, decode, convert, filter, appSink, NULL);
             if (!gst_element_link(source, demux) ||
@@ -348,7 +355,8 @@ int main(int argc, char** argv) {
             ImGui::Text("%s", mode == "hardware" ? "H.264 / HARDWARE (Cedrus)" : "H.264 / SOFTWARE (CPU)");
             ImGui::Text("Decoder: %s", decoder.c_str());
             ImGui::Text("Status: %s", status.c_str());
-            ImGui::Text("Frames: %lld  |  FPS: %.1f", frames, elapsed > 0 ? frames/elapsed : 0.0);
+            const double liveElapsed = std::chrono::duration<double>(Clock::now() - testStart).count();
+            ImGui::Text("Frames: %lld  |  FPS: %.1f", frames, liveElapsed > 0 ? frames/liveElapsed : 0.0);
             ImGui::Text("Resolucao: %d x %d  |  Esperado: %lld", width, height, expected);
             if (!error.empty()) ImGui::TextWrapped("%s", error.c_str());
             ImGui::End();
@@ -376,9 +384,24 @@ int main(int argc, char** argv) {
         appendDeviceSnapshot(devices);
         if (!devices.empty()) error += " | Video/media nodes: " + devices;
     }
-    const std::string result = (!failed && eos && frames > 0) ? "PASS" : "FAIL";
-    writeResult(output, mode, decoder, width, height, expected, frames, estimatedDropped,
-                elapsed, fps, maxGapMs, cpuPct, temp, result, error);
+    const bool coverageOk = expected > 0 ? (frames * 100 >= expected * 95) : (frames >= 90);
+    if (!failed && eos && !coverageOk)
+        error = "Cobertura de quadros abaixo do minimo de 95% do esperado.";
+    const std::string result = (!failed && eos && frames > 0 && coverageOk) ? "PASS" : "FAIL";
+    const bool resultSaved = writeResult(output, mode, decoder, width, height, expected, frames, estimatedDropped,
+                                         elapsed, fps, maxGapMs, cpuPct, temp, result, error);
+    std::printf("VIDEO_MODE=%s\n", mode.c_str());
+    std::printf("VIDEO_DECODER=%s\n", decoder.c_str());
+    std::printf("VIDEO_RESULT=%s\n", result.c_str());
+    std::printf("VIDEO_FRAMES=%lld\n", frames);
+    std::printf("VIDEO_EXPECTED_FRAMES=%lld\n", expected);
+    std::printf("VIDEO_COVERAGE_PERCENT=%.2f\n", expected > 0 ? 100.0 * frames / expected : -1.0);
+    std::printf("VIDEO_FPS=%.2f\n", fps);
+    std::printf("VIDEO_DROPPED_ESTIMATE=%lld\n", estimatedDropped);
+    std::printf("VIDEO_CPU_PERCENT=%.2f\n", cpuPct);
+    std::printf("VIDEO_TEMPERATURE_C=%.1f\n", temp);
+    if (!error.empty()) std::printf("VIDEO_ERROR=%s\n", error.c_str());
+    std::printf("VIDEO_RESULT_FILE=%s\n", resultSaved ? "SAVED" : "WRITE_FAILED");
 
     if (pipeline) {
         gst_element_set_state(pipeline, GST_STATE_NULL);
@@ -391,6 +414,7 @@ int main(int argc, char** argv) {
         ImGui::DestroyContext();
         SDL_DestroyRenderer(renderer); SDL_DestroyWindow(window); SDL_Quit();
     }
-    if (failed || frames == 0 || !eos) return mode == "hardware" ? 4 : 3;
+    if (!resultSaved) return 5;
+    if (failed || frames == 0 || !eos || result != "PASS") return mode == "hardware" ? 4 : 3;
     return 0;
 }

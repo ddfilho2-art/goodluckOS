@@ -61,6 +61,15 @@ jobs:
           ! grep -q '^TERMINAL=' home/overlay/.local/share/applications/ga36-control-center.puppy
           grep -Fq 'RUNTIME="/tmp/ga36-control-center-' home/overlay/.local/share/ga36-control-center/launch.sh
           grep -Fq 'VIDEO_BIN_TMP="/tmp/ga36-video-benchmark-$RUN_ID"' home/overlay/.local/share/ga36-control-center/ga36-diagnostics-suite.sh
+          grep -Fq 'VIDEO_COVERAGE_PERCENT' rootfs/package/ga36-control-center/video-benchmark.cpp
+          grep -Fq 'frames * 100 >= expected * 95' rootfs/package/ga36-control-center/video-benchmark.cpp
+          grep -Fq '"drop", FALSE' rootfs/package/ga36-control-center/video-benchmark.cpp
+          grep -Fq 'VIDEO_RESULTS' home/overlay/.local/share/ga36-control-center/ga36-diagnostics-suite.sh
+          grep -Fq 'METRICAS DOS TESTES DE VIDEO H.264' home/overlay/.local/share/ga36-control-center/ga36-diagnostics-suite.sh
+          grep -Fq 'OFFSCREEN_PIXEL_RGBA' rootfs/board/my-device/egl-gles-probe.c
+          grep -Fq 'pixel[3] >= 180' rootfs/board/my-device/egl-gles-probe.c
+          grep -Fq 'readTailFile' rootfs/package/ga36-control-center/ga36-control-center.cpp
+          grep -Fq 'renderD' rootfs/package/ga36-control-center/ga36-control-center.cpp
           grep -Fq 'PROBE_RUNTIME="$(mktemp /tmp/ga36-egl-gles-probe.XXXXXX)"' rootfs/board/my-device/run-egl-probes.sh
           sh -n rootfs/package/libretro-cores/patch-dosbox-rule.sh
           sh -n rootfs/package/libretro-cores/tests/test-patch-dosbox-rule.sh
@@ -112,6 +121,12 @@ jobs:
           grep -Fxq './usr/bin/ga36-video-benchmark' /tmp/rootfs-list.txt
           grep -Fxq './usr/bin/egl-gles-probe' /tmp/rootfs-list.txt
           grep -Fxq './usr/bin/run-egl-probes.sh' /tmp/rootfs-list.txt
+          grep -Fxq './usr/lib/gstreamer-1.0/libgstapp.so' /tmp/rootfs-list.txt
+          grep -Fxq './usr/lib/gstreamer-1.0/libgstisomp4.so' /tmp/rootfs-list.txt
+          grep -Fxq './usr/lib/gstreamer-1.0/libgstvideoparsersbad.so' /tmp/rootfs-list.txt
+          grep -Fxq './usr/lib/gstreamer-1.0/libgstv4l2codecs.so' /tmp/rootfs-list.txt
+          grep -Fxq './usr/lib/gstreamer-1.0/libgstopenh264.so' /tmp/rootfs-list.txt
+          grep -Eq '^./usr/lib/libopenh264[.]so([.]|$)' /tmp/rootfs-list.txt
           tar -tvf out/images/rootfs.tar > /tmp/rootfs-verbose.txt
           grep -Fq 'current -> versions/26.2.8' /tmp/rootfs-verbose.txt
       - uses: actions/upload-artifact@v4
@@ -154,7 +169,10 @@ jobs:
           assert "CONFIG_MEDIA_CONTROLLER=y" in cfg
           assert "CONFIG_RESET_CONTROLLER=y" in cfg
           assert "CONFIG_VIDEO_SUNXI_CEDRUS=y" in cfg
-          print("A33 Panel 1 kernel, Lima Kconfig and DTB validated")
+          assert "CONFIG_V4L2_MEM2MEM_DEV=y" in cfg
+          assert "CONFIG_VIDEOBUF2_DMA_CONTIG=y" in cfg
+          assert "CONFIG_SUNXI_SRAM=y" in cfg
+          print("A33 Panel 1 kernel, Lima Kconfig, Cedrus and DTB validated")
           PY
       - uses: actions/upload-artifact@v4
         with:
@@ -195,15 +213,236 @@ jobs:
           ffmpeg -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=640x480:rate=30:duration=6' -an \
             -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -level 3.0 \
             -pix_fmt yuv420p -crf 28 -movflags +faststart "$APP/media/ga36-test-480p30.mp4" -y
+          for binary in ga36-control-center ga36-gpu-benchmark ga36-video-benchmark egl-gles-probe; do
+            readelf -h "$APP/$binary" | grep -Eq 'Machine:.*ARM'
+          done
           (cd home && bash build.sh)
           test -s home/out/home.tar
-          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,width,height,pix_fmt,r_frame_rate \
+          tar -tf home/out/home.tar > /tmp/home-files.txt
+          grep -Fxq './.local/share/ga36-control-center/ga36-control-center' /tmp/home-files.txt
+          grep -Fxq './.local/share/ga36-control-center/egl-gles-probe' /tmp/home-files.txt
+          grep -Fxq './.local/share/ga36-control-center/ga36-video-benchmark' /tmp/home-files.txt
+          grep -Fxq './.local/share/ga36-control-center/media/ga36-test-480p30.mp4' /tmp/home-files.txt
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,width,height,pix_fmt,r_frame_rate:format=duration \
             -of default=noprint_wrappers=1 "$APP/media/ga36-test-480p30.mp4" > home/out/GA36-VIDEO-TEST-INFO.txt
           grep -qx 'codec_name=h264' home/out/GA36-VIDEO-TEST-INFO.txt
           grep -qx 'width=640' home/out/GA36-VIDEO-TEST-INFO.txt
           grep -qx 'height=480' home/out/GA36-VIDEO-TEST-INFO.txt
           grep -qx 'pix_fmt=yuv420p' home/out/GA36-VIDEO-TEST-INFO.txt
           grep -qx 'r_frame_rate=30/1' home/out/GA36-VIDEO-TEST-INFO.txt
+          grep -Eq '^profile=.*Baseline' home/out/GA36-VIDEO-TEST-INFO.txt
+          grep -Eq '^duration=6(\.0+)?      - name: Create a HOME-only installer for the current-system baseline
+        run: |
+          set -euo pipefail
+          BASE="$RUNNER_TEMP/ga36-baseline-installer"
+          mkdir -p "$BASE/.local/share/applications" "$BASE/.local/share/ga36-control-center"
+          cp home/overlay/.local/share/applications/ga36-control-center.puppy "$BASE/.local/share/applications/"
+          cp -a home/overlay/.local/share/ga36-control-center/. "$BASE/.local/share/ga36-control-center/"
+          rm -f "$BASE/.local/share/ga36-control-center/ga36-video-benchmark"
+          rm -f "$BASE/.local/share/ga36-control-center/media/ga36-test-480p30.mp4"
+          cat > "$BASE/LEIA-ME.txt" <<'TXT'
+          GA36 CONTROL CENTER — INSTALADOR DE BASELINE
+
+          OBJETIVO
+          Registrar o estado do GoodLuckOS que ja esta instalado, antes de trocar kernel ou rootfs.
+
+          INSTALACAO (SEM TERMINAL)
+          1. Ligue o console atual e desligue normalmente.
+          2. Retire o microSD e conecte-o ao Windows.
+          3. Abra a particao HOME.
+          4. Extraia o conteudo deste ZIP diretamente na raiz de HOME.
+          5. Extraia mesclando somente .local/share/applications/ga36-control-center.puppy e .local/share/ga36-control-center. Outros arquivos pessoais de HOME nao fazem parte deste ZIP.
+          6. Ejete o microSD com seguranca no Windows e recoloque-o no console.
+          7. Ligue o GoodLuckOS. Abra System > GA36 Control Center.
+          8. Na aba Diagnostico, pressione EXECUTAR DIAGNOSTICO COMPLETO.
+
+          RESULTADO
+          O TXT sera gravado em /home/player/GA36-diagnostics.txt, na raiz da particao HOME.
+          O baseline nao instala nem substitui kernel, rootfs, Mesa, drivers ou frequencias. Como HOME e FAT32, os binarios sao preparados automaticamente em /tmp antes da execucao.
+          Testes que dependem de componentes ausentes no sistema atual serao marcados como SKIP.
+          O cartao original de 64 GB nao deve ser utilizado para este procedimento.
+          TXT
+          (cd "$BASE" && zip -qr "$GITHUB_WORKSPACE/home/out/GA36-Control-Center-Baseline-HOME.zip" .local LEIA-ME.txt)
+          test -s home/out/GA36-Control-Center-Baseline-HOME.zip
+          unzip -Z1 home/out/GA36-Control-Center-Baseline-HOME.zip > /tmp/baseline-home-files.txt
+          grep -Fxq '.local/share/ga36-control-center/ga36-control-center' /tmp/baseline-home-files.txt
+          grep -Fxq '.local/share/ga36-control-center/egl-gles-probe' /tmp/baseline-home-files.txt
+          grep -Fxq '.local/share/ga36-control-center/run-egl-probes.sh' /tmp/baseline-home-files.txt
+          ! grep -q 'ga36-video-benchmark' /tmp/baseline-home-files.txt
+          ! grep -q 'ga36-test-480p30.mp4' /tmp/baseline-home-files.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a33-panel1-home
+          path: |
+            home/out/home.tar
+            home/out/GA36-Control-Center-Baseline-HOME.zip
+            home/out/GA36-VIDEO-TEST-INFO.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  assemble-image:
+    name: Assemble complete flashable A33 Panel 1 image
+    runs-on: ubuntu-24.04
+    needs: [build-rootfs, build-kernel, build-home]
+    if: ${{ always() && needs.build-home.result == 'success' && (needs.build-rootfs.result == 'success' || needs.build-rootfs.result == 'skipped') && (needs.build-kernel.result == 'success' || needs.build-kernel.result == 'skipped') }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Download rootfs from the first build attempt
+        if: ${{ contains(github.event.head_commit.message || '', '[image-only]') }}
+        uses: actions/download-artifact@v4
+        with:
+          name: goodluckos-a33-mesa-lima-softpipe-overlay-buildroot-2026.11
+          run-id: 50415824138
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ./downloaded/a33-panel1-rootfs
+      - name: Download kernel from the first build attempt
+        if: ${{ contains(github.event.head_commit.message || '', '[image-only]') }}
+        uses: actions/download-artifact@v4
+        with:
+          name: a33-panel1-kernel
+          run-id: 50511098578
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ./downloaded/a33-panel1-kernel
+      - name: Download rootfs from this run
+        if: ${{ !contains(github.event.head_commit.message || '', '[image-only]') }}
+        uses: actions/download-artifact@v4
+        with:
+          name: a33-panel1-rootfs
+          path: ./downloaded/a33-panel1-rootfs
+      - name: Download kernel from this run
+        if: ${{ !contains(github.event.head_commit.message || '', '[image-only]') }}
+        uses: actions/download-artifact@v4
+        with:
+          name: a33-panel1-kernel
+          path: ./downloaded/a33-panel1-kernel
+      - name: Download HOME from this run
+        uses: actions/download-artifact@v4
+        with:
+          name: a33-panel1-home
+          path: ./downloaded/a33-panel1-home
+      - name: Stage rootfs, kernel and HOME
+        run: |
+          set -euo pipefail
+          mkdir -p rootfs/out/images kernel/out/dtb home/out image/staging
+          cp downloaded/a33-panel1-rootfs/images/rootfs.tar rootfs/out/images/
+          cp downloaded/a33-panel1-rootfs/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz rootfs/out/images/
+          cp downloaded/a33-panel1-rootfs/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz.sha256 rootfs/out/images/
+          cp downloaded/a33-panel1-rootfs/.config rootfs/out/
+          cp downloaded/a33-panel1-kernel/android_boot_a33_panel1.img kernel/out/
+          cp downloaded/a33-panel1-kernel/dtb/ga36mb-a33-panel1.dtb kernel/out/dtb/
+          cp downloaded/a33-panel1-kernel/kernel_config.txt kernel/out/
+          cp downloaded/a33-panel1-home/home.tar home/out/
+      - name: Integrate Mesa and current menu into reused Build #131 rootfs
+        if: ${{ contains(github.event.head_commit.message || '', '[image-only]') }}
+        run: |
+          set -euo pipefail
+          (cd rootfs/out/images && sha256sum -c goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz.sha256)
+          mkdir -p rootfs/out/rootfs-tree
+          sudo tar --numeric-owner --same-owner -xpf rootfs/out/images/rootfs.tar -C rootfs/out/rootfs-tree
+          sudo install -D -m 0644 rootfs/board/my-device/rootfs-overlay/etc/doas.conf rootfs/out/rootfs-tree/etc/doas.conf
+          sudo install -D -m 0644 rootfs/board/my-device/rootfs-overlay/usr/share/puppy/apps.puppy rootfs/out/rootfs-tree/usr/share/puppy/apps.puppy
+          sudo env TMPDIR=/tmp bash rootfs/scripts/integrate-mesa-overlay.sh \
+            rootfs/out/rootfs-tree \
+            rootfs/out/images/rootfs.tar \
+            rootfs/out/images/goodluckos-mesa-lima-softpipe-overlay-armv7.tar.gz
+          # Update these two original tar members as well: replacing them only in
+          # the extracted tree would not change the already-built rootfs archive.
+          sudo tar --delete -f rootfs/out/images/rootfs.tar ./etc/doas.conf ./usr/share/puppy/apps.puppy
+          sudo tar --format=pax --owner=0 --group=0 --numeric-owner -rf rootfs/out/images/rootfs.tar \
+            -C rootfs/out/rootfs-tree ./etc/doas.conf ./usr/share/puppy/apps.puppy
+          sudo chown "$USER":"$USER" rootfs/out/images/rootfs.tar
+          tar -tf rootfs/out/images/rootfs.tar > /tmp/rootfs-final-list.txt
+          grep -Fxq './opt/goodluckos-gpu/versions/26.2.8/usr/lib/libgallium-26.2.8.so' /tmp/rootfs-final-list.txt
+          grep -Fxq './usr/local/sbin/goodluckos-remove-mesa-overlay' /tmp/rootfs-final-list.txt
+          tar -tvf rootfs/out/images/rootfs.tar > /tmp/rootfs-final-verbose.txt
+          grep -Fq 'current -> versions/26.2.8' /tmp/rootfs-final-verbose.txt
+          sudo tar -xOf rootfs/out/images/rootfs.tar ./usr/share/puppy/apps.puppy > /tmp/apps-final.puppy
+          sudo tar -xOf rootfs/out/images/rootfs.tar ./etc/doas.conf > /tmp/doas-final.conf
+          grep -Fq 'RetroArch (Lima Experimental)' /tmp/apps-final.puppy
+          grep -Fq 'goodluckos-remove-mesa-overlay' /tmp/doas-final.conf
+      - name: Download pinned Gecko bootloader prefix and official Panel 1 base
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-all-errors https://github.com/CodeZombie/GA36-MB-Stock-SD/releases/download/main/ga36mb-a33-gecko.img -o image/staging/stock_sdcard.img
+          echo "8463153598470d306a8706a7828a75eaf1b9ba2f915a3164a6b10eb00f31d914  image/staging/stock_sdcard.img" | sha256sum -c -
+          curl -fL --retry 3 --retry-all-errors https://github.com/CodeZombie/goodluckOS/releases/download/0.1.0/goodluck_base_a33_panel1.zip -o /tmp/goodluck_base_a33_panel1.zip
+          echo "a6b2cd57b0f17a4420037dfa4ffa7269da5974b6f59d87b6e7ccc39eeaf76030  /tmp/goodluck_base_a33_panel1.zip" | sha256sum -c -
+          mkdir -p /tmp/goodluck-base
+          unzip -q /tmp/goodluck_base_a33_panel1.zip -d /tmp/goodluck-base
+          mapfile -t imgs < <(find /tmp/goodluck-base -maxdepth 2 -type f -iname '*.img')
+          if [ "${#imgs[@]}" -ne 1 ]; then
+            echo "ERROR: expected one image in official base archive; found ${#imgs[@]}" >&2
+            find /tmp/goodluck-base -maxdepth 2 -type f -printf '%p %s bytes\n'
+            exit 1
+          fi
+          cp "${imgs[0]}" image/staging/goodluck_base_a33_panel1.img
+          python3 image/verify-stock-dump.py image/staging/stock_sdcard.img
+      - name: Build full raw microSD image
+        run: |
+          set -euo pipefail
+          cd image
+          bash build.sh a33_panel1
+      - name: Record checksums and build provenance
+        run: |
+          set -euo pipefail
+          IMAGE=image/out/goodluckos_ga36mb_a33_gecko_panel1.img
+          DTB=kernel/out/dtb/ga36mb-a33-panel1.dtb
+          sha256sum "$IMAGE" > "$IMAGE.sha256"
+          {
+            echo "GoodLuckOS full image — GA36-MB A33 Gecko / Panel 1"
+            echo "Commit: $GITHUB_SHA"
+            echo "Branch: $GITHUB_REF_NAME"
+            echo "Build UTC: $(date -u +%FT%TZ)"
+            echo "Kernel: Linux 7.2.9; android_boot_a33_panel1.img"
+            echo "Device Tree: ga36mb-a33-panel1.dtb"
+            echo "Rootfs: Buildroot 2026.11; base binaries from successful Build #131 artifact (run 50415824138), current menu/doas and Mesa integration applied during assembly"
+            echo "Mesa: 26.2.8 (isolated Lima + Softpipe integrated in rootfs)"
+            echo "Stock prefix SHA-256: 8463153598470d306a8706a7828a75eaf1b9ba2f915a3164a6b10eb00f31d914"
+            echo "Official Panel 1 base ZIP SHA-256: a6b2cd57b0f17a4420037dfa4ffa7269da5974b6f59d87b6e7ccc39eeaf76030"
+            echo "Kernel SHA-256: $(sha256sum kernel/out/android_boot_a33_panel1.img | cut -d' ' -f1)"
+            echo "DTB SHA-256: $(sha256sum "$DTB" | cut -d' ' -f1)"
+            echo "Rootfs SHA-256: $(sha256sum rootfs/out/images/rootfs.tar | cut -d' ' -f1)"
+            echo "HOME SHA-256: $(sha256sum home/out/home.tar | cut -d' ' -f1)"
+            echo "Image SHA-256: $(cut -d' ' -f1 "$IMAGE.sha256")"
+            echo "Image size bytes: $(stat -c %s "$IMAGE")"
+            echo
+            echo "Static validation: PASS (MBR, preserved stock bootloader region, Panel 1 Android boot, partitions)"
+            echo "Physical validation: PENDING (LCD, audio, controls, Lima GPU, stability/temperature)"
+            echo "The original 64 GB microSD was not accessed or modified."
+          } > image/out/BUILDINFO.txt
+          cp image/README-PANEL1.md image/out/README-INSTALACAO.txt
+      - name: Compress image for simpler download
+        run: |
+          set -euo pipefail
+          IMAGE=image/out/goodluckos_ga36mb_a33_gecko_panel1.img
+          gzip -1 -c "$IMAGE" > "$IMAGE.gz"
+          gzip -t "$IMAGE.gz"
+          sha256sum "$IMAGE.gz" > "$IMAGE.gz.sha256"
+          cp image/EXTRAIR_IMAGEM.ps1 image/out/EXTRAIR_IMAGEM.ps1
+          cp image/EXTRAIR_IMAGEM.bat image/out/EXTRAIR_IMAGEM.bat
+          {
+            echo "Compressed image SHA-256: $(cut -d' ' -f1 "$IMAGE.gz.sha256")"
+            echo "Compressed image size bytes: $(stat -c %s "$IMAGE.gz")"
+          } >> image/out/BUILDINFO.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: goodluckos-ga36mb-a33-gecko-panel1-compressed-image
+          path: |
+            image/out/goodluckos_ga36mb_a33_gecko_panel1.img.gz
+            image/out/goodluckos_ga36mb_a33_gecko_panel1.img.gz.sha256
+            image/out/goodluckos_ga36mb_a33_gecko_panel1.img.sha256
+            image/out/BUILDINFO.txt
+            image/out/README-INSTALACAO.txt
+            image/out/EXTRAIR_IMAGEM.ps1
+            image/out/EXTRAIR_IMAGEM.bat
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+ home/out/GA36-VIDEO-TEST-INFO.txt
       - name: Create a HOME-only installer for the current-system baseline
         run: |
           set -euo pipefail

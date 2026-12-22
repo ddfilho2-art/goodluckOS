@@ -28,6 +28,19 @@ std::string readFile(const std::string& p) {
     std::ifstream f(p.c_str()); if(!f) return "";
     std::ostringstream o; o<<f.rdbuf(); return trim(o.str());
 }
+std::string readTailFile(const std::string& p, std::size_t maxBytes) {
+    std::ifstream f(p.c_str(), std::ios::binary);
+    if (!f) return "";
+    f.seekg(0, std::ios::end);
+    const std::streamoff length = f.tellg();
+    const std::streamoff start = length > static_cast<std::streamoff>(maxBytes)
+        ? length - static_cast<std::streamoff>(maxBytes) : 0;
+    f.seekg(start, std::ios::beg);
+    std::ostringstream out;
+    out << f.rdbuf();
+    const std::string content = out.str();
+    return start > 0 ? std::string("[inicio do relatorio omitido]\n") + content : content;
+}
 bool readNumber(const std::string& p,long long& n) {
     const std::string s=readFile(p); if(s.empty()) return false;
     char* end=NULL; long long v=std::strtoll(s.c_str(),&end,10);
@@ -130,14 +143,21 @@ std::string linkName(const std::string& p) {
     std::string::size_type slash=s.find_last_of('/'); return slash==std::string::npos?s:s.substr(slash+1);
 }
 std::string gpuDriver() {
-    DIR* d=opendir("/sys/class/drm"); if(!d)return "DRM nao exposto";
-    struct dirent* e; std::string result;
+    DIR* d=opendir("/sys/class/drm");
+    if(!d)return "DRM nao exposto";
+    struct dirent* e;
+    std::string result;
     while((e=readdir(d))!=NULL) {
-        if(std::strncmp(e->d_name,"card",4)!=0)continue;
-        result=linkName(std::string("/sys/class/drm/")+e->d_name+"/device/driver");
-        if(!result.empty())break;
+        const bool card = std::strncmp(e->d_name,"card",4)==0;
+        const bool render = std::strncmp(e->d_name,"renderD",7)==0;
+        if(!card && !render)continue;
+        const std::string driver=linkName(std::string("/sys/class/drm/")+e->d_name+"/device/driver");
+        if(driver.empty())continue;
+        if(!result.empty())result += "\n";
+        result += std::string(e->d_name)+" = "+driver;
     }
-    closedir(d); return result.empty()?"Driver DRM nao identificado":result;
+    closedir(d);
+    return result.empty()?"Driver DRM nao identificado":result;
 }
 std::string gpuTelemetry() {
     const char* direct[] = {
@@ -357,6 +377,7 @@ bool gpuLabPage() {
     return started;
 }
 bool diagnosticsPage(pid_t& diagnosticsPid, int lastExit) {
+    static bool launchFailed = false;
     value("DIAGNOSTICO COMPLETO", "Uma unica execucao coleta o estado do sistema, DRM/CMA, telemetria Lima, EGL/GLES, shaders, benchmark de desenho e decodificacao H.264 por hardware e CPU.");
     value("ARQUIVO TXT", "/home/player/GA36-diagnostics.txt");
     value("ESCOPO DE SEGURANCA", "Somente leitura no sistema: nao troca drivers, nao altera clocks, governor, tensao, kernel ou particoes.");
@@ -369,11 +390,13 @@ bool diagnosticsPage(pid_t& diagnosticsPid, int lastExit) {
                 execl("/bin/sh", "sh", "/home/player/.local/share/ga36-control-center/ga36-diagnostics-suite.sh", (char*)NULL);
                 _exit(127);
             }
+            launchFailed = diagnosticsPid < 0;
             if (diagnosticsPid > 0) started = true;
         }
     } else {
         ImGui::TextDisabled("DIAGNOSTICO EM EXECUCAO");
     }
+    if (launchFailed) value("ERRO AO INICIAR", "Nao foi possivel criar o processo de diagnostico. Feche outros aplicativos e tente novamente.");
     const std::string progressFile = readFile("/home/player/.local/share/ga36-control-center/diagnostics-progress.txt");
     std::string progressText = progressFile;
     float progressFraction = 0.0f;
@@ -402,7 +425,7 @@ bool diagnosticsPage(pid_t& diagnosticsPid, int lastExit) {
     static Uint32 reportReadAt = 0;
     const Uint32 now = SDL_GetTicks();
     if (now - reportReadAt >= 500 || reportReadAt == 0) {
-        report = readFile("/home/player/GA36-diagnostics.txt");
+        report = readTailFile("/home/player/GA36-diagnostics.txt", 4096);
         reportReadAt = now;
     }
     ImGui::TextDisabled("RESUMO DO RELATORIO MAIS RECENTE");
