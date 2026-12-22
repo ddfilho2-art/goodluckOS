@@ -211,7 +211,7 @@ static int test_shader_regressions(void) {
     printf("FRAGMENT_HIGHP_STATUS=%s\n", precision > 0 ? "REPORTED" : "LIMITED_OR_UNSUPPORTED");
     int direct_ok = test_alpha_blend_variant("SHADER_ALPHA_DIRECT", direct);
     int split_ok = test_alpha_blend_variant("SHADER_ALPHA_SPLIT", split);
-    return split_ok;
+    return direct_ok && split_ok;
 }
 
 static int run_offscreen_render_probe(void) {
