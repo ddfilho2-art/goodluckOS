@@ -54,6 +54,7 @@ jobs:
           ! grep -Eq 'mkfs\.vfat|sfdisk -N|tar -cf|tar -xf' rootfs/board/my-device/rootfs-overlay/etc/init.d/S01resize-home
           grep -Fq 'BR2_PACKAGE_PARTED=y' rootfs/configs/goodluck_defconfig
           grep -Fq 'BR2_PACKAGE_FATRESIZE=y' rootfs/configs/goodluck_defconfig
+          grep -Fq 'if (opts.pnum <= 0)' rootfs/package/fatresize/0001-preserve-explicit-partition-number.patch
           grep -Fq 'chown 1000:1000 "${TARGET_DIR}/etc/player-flags"' rootfs/board/my-device/post-build.sh
           grep -Fq 'NAME=Resize HOME Partition' rootfs/board/my-device/rootfs-overlay/usr/share/puppy/apps.puppy
           grep -Fq 'COMMAND=resize-home' rootfs/board/my-device/rootfs-overlay/usr/share/puppy/apps.puppy
