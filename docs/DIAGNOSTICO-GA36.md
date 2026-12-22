@@ -23,3 +23,8 @@ A integração é construída em duas etapas de validação sem alterar o cartã
 `PASS`, `FAIL` e `SKIP` são registrados por etapa. Uma etapa ausente não recebe pontuação zero nem é tratada como sucesso. O renderer real do contexto EGL/GLES é registrado para impedir que Softpipe seja confundido com Lima.
 
 O aplicativo é gráfico e permanece aberto durante a bateria. Não abre terminal, não altera frequências, governor, tensões, drivers, kernel ou partições. A validação física continua pendente até a execução no console.
+
+
+## Artefatos da compilação
+
+O fluxo gera dois artefatos separados: um instalador HOME de baseline (sem decodificador GStreamer) e o HOME completo da imagem Panel 1 (com teste H.264/Cedrus e OpenH264). Os dois usam o mesmo aplicativo, o mesmo probe EGL/GLES e o mesmo relatório para permitir comparação direta.
