@@ -73,7 +73,7 @@ O Device Tree A33 já contém o nó `allwinner,sun8i-a33-video-engine`; ele não
 
 - Kernel Panel 1, DTB e configurações validados.
 - Rootfs compilado e com todos os plugins e binários esperados.
-- HOME integrado e pacote HOME-only de baseline verificados separadamente.
+- HOME integrado, Control Center opcional e arquivos de HOME verificados dentro da imagem final; nenhum instalador de baseline separado é exigido.
 - Imagem montada e conteúdo das partições verificado.
 - Revisão final do diff completo após a compilação, procurando inconsistências de caminho, dependência, permissões, ABI e inicialização.
 - Nenhum resultado de aceleração Mali ou Cedrus será marcado como aprovado antes do teste físico.
