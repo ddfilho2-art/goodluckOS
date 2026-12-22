@@ -77,3 +77,85 @@ O A33 tem um frontend de display com escala e suporte a formatos RGB/YUV. Isso p
 - GStreamer V4L2 stateless codecs: https://gstreamer.freedesktop.org/documentation/v4l2codecs/
 - Sunxi Cedrus e matriz A33: https://linux-sunxi.org/Sunxi-Cedrus
 - Manual A33, Display Engine Front-End: https://dl.linux-sunxi.org/A33/A33%20user%20manual%20release%201.1.pdf#page=321
+
+
+## Novas oportunidades — otimizações Lima/Mali-400 (22/12/2026)
+
+Os quatro pontos enviados foram auditados. São tecnicamente possíveis, mas têm objetivos diferentes: desempenho, correção visual ou telemetria. Não serão tratados como quatro "tweaks" genéricos nem aplicados sem teste.
+
+### 1. Shader regressions: alpha, transparência e blending
+
+Referência auditada: XCSoar PR #3008 — https://github.com/XCSoar/XCSoar/pull/3008 (merged em 29/09/2026; workaround para Mali-400/Lima e Mesa 25+).
+
+O PR não corrige o driver Mesa. Ele corrige padrões específicos de shaders da aplicação:
+- Em shader de inversão, evita atribuir o canal alpha diretamente dentro de um novo vec4; separa a cor e o alpha e combina os vetores por adição.
+- No shader que copia alpha da textura e substitui a cor, move a cor constante de um atributo/varying para um uniform.
+
+Decisão para GoodLuckOS:
+- Adicionar testes GLES2 específicos para textura com alpha, alpha blending, inversão de cor, alpha vindo da textura e cor constante via uniform.
+- Reproduzir primeiro no renderer Lima e comparar com Softpipe, sem vsync e com saída/pixel readback conhecido.
+- Se houver falha, aplicar workaround no ponto da aplicação/shader que usa o padrão. Não alterar todo o Mesa com base em um único caso.
+- Medir se há ganho de CPU/GPU ou apenas correção visual. A expectativa inicial é compatibilidade/correção; qualquer ganho de desempenho é secundário e precisa de medição.
+
+### 2. NEON em pan_tiling.c
+
+O código `src/panfrost/shared/pan_tiling.c` não é exclusivo do Panfrost: a documentação Mesa confirma que as rotinas de tiling U-interleaved também são usadas pelo Lima e que U-interleaved é o único modo de tiling suportado em Utgard/Mali-400. Referência: https://docs.mesa3d.org/drivers/panfrost/tiling.html
+
+Decisão:
+- É um candidato legítimo de otimização de CPU para as conversões linear <-> U-interleaved usadas por texturas/buffers.
+- Não presumir ganho em fill-rate, shader performance ou FPS geral: esse código trata conversão/organização de memória na CPU, não o rasterizador Mali.
+- Antes de escrever intrinsics NEON, criar microbenchmark ARMv7 para 8/16/32 bpp, tile alinhado/desalinhado, upload/store e readback/load, incluindo formatos comuns e dimensões reais dos emuladores.
+- Medir o caminho escalar atual, validar bit-a-bit contra a rotina de referência/teste de tiling e só aceitar a versão NEON se aumentar throughput sem regressão para blocos pequenos.
+- Manter fallback escalar para outras arquiteturas e para caminhos/alinhamentos não cobertos. Como ARMv7 NEON não possui gather/scatter genérico, o desenho da otimização deve levar em conta o padrão de acesso; não basta vetorizar o cálculo do índice.
+
+Expectativa: potencial de reduzir custo de cópia/conversão de texturas e pausas em workloads texture-heavy; ganho de FPS global permanece hipótese até medir.
+
+### 3. Uso real da GPU: fdinfo e alternativa de baixo risco
+
+A ideia de fdinfo é válida para telemetria por cliente, mas a primeira implementação upstream de Lima não permaneceu:
+- A série Lima fdinfo de março/2023 expunha tempo ativo nos engines GP e PP.
+- O patch foi revertido em abril/2023 porque dependia de `drm/scheduler: track GPU active time per entity`, que também foi revertido. Referência: https://lkml.iu.edu/2304.0/02135.html
+- O kernel Linux 7.2.9 consultado continua sem `show_fdinfo` no `lima_drv.c`; não reintroduzir o patch antigo sem resolver sua dependência.
+
+Descoberta útil no kernel 7.2.9:
+- `lima_devfreq.c` já mantém `busy_time`, `idle_time`, `time_last_update` e `busy_count`.
+- `lima_devfreq_get_dev_status()` entrega `busy_time` e `total_time` ao governor simple_ondemand em intervalos de polling de 50 ms e reinicia a janela após cada leitura.
+- `lima_pm_busy()` e `lima_pm_idle()` já alimentam esse contador quando trabalhos GPU começam e terminam.
+
+Decisão:
+- Primeira etapa: expor contadores cumulativos read-only de busy/total do dispositivo (sysfs ou debugfs bem definido), mantendo intacta a medição do governor. O benchmark calculará a utilização por delta entre amostras, sem depender de frequência como proxy.
+- Essa métrica será global — informa se a GPU está ocupada, mas não qual processo/engine a está usando.
+- Segunda etapa opcional: instrumentação per-client GP/PP usando timestamps scheduled/finished dos jobs no Lima. A saída deverá distinguir GP e PP e não será chamada de utilização total sem tratar a capacidade de dois PP do Mali-400MP2.
+- A saída fdinfo, se implementada, seguirá o formato DRM `drm-driver`, `drm-client-id` e `drm-engine-*` documentado pelo kernel.
+
+Este item não aumenta FPS diretamente; aumenta a qualidade do diagnóstico e permite identificar se o jogo está usando Lima, se está limitado pela GPU ou se está apenas no Softpipe/CPU.
+
+### 4. Precisão highp / FP16
+
+A documentação oficial de Lima é explícita:
+- Fragment shaders usam em geral FP16; declarar `highp` não cria precisão FP32.
+- Inteiros são reduzidos para FP16.
+- Existe um caminho de precisão superior para certas leituras de textura, mas operações matemáticas nas coordenadas podem fazer a leitura voltar a FP16.
+- Mali-400/Utgard foi desenhado para GLES 2.0 e não oferece recursos de APIs mais recentes.
+
+Referência: https://docs.mesa3d.org/drivers/lima.html
+
+XCSoar PR #3654 — https://github.com/XCSoar/XCSoar/pull/3654 (merged em 21/12/2026) — é uma referência de correção na aplicação: detecta o comportamento Lima/Mali-400 e escolhe caminhos de shader/geometria que não dependem de precisão que o hardware não fornece.
+
+Decisão:
+- Incluir no benchmark `glGetShaderPrecisionFormat` para vertex/fragment e um teste de precisão com valores grandes/coordenadas além de 256 pixels.
+- Comparar a informação reportada pela Mesa com o comportamento calculado na GPU.
+- Implementar workarounds por aplicativo/shader quando necessário (por exemplo, usar mediump/fallback, pré-calcular coordenadas ou mover cálculos para vertex/CPU).
+- Não tentar emular FP32 no Lima nem forçar `MESA_*_VERSION_OVERRIDE`. Isso não adiciona capacidade física e pode esconder incompatibilidades.
+- Classificar este ponto prioritariamente como correção de qualidade/compatibilidade, não como aumento de FPS.
+
+### Ordem de execução escolhida
+
+1. Terminar e validar o probe KMSRO/GBM corrigido. Nenhum microbenchmark de otimização vale se ainda não tivermos um contexto Lima real e comprovado.
+2. Adicionar teste de uso da GPU baseado em busy/idle já contabilizados pelo driver; primeiro global e read-only.
+3. Adicionar os testes GLES2 de alpha/blending e precisão FP16/highp ao benchmark gráfico.
+4. Criar microbenchmark ARMv7 para pan_tiling e perfilá-lo com workloads do RetroArch; só então escrever NEON.
+5. Avaliar fdinfo GP/PP por cliente como aprimoramento posterior, se a telemetria global não for suficiente.
+6. Medir em condições idênticas (renderer, resolução, VSync, duração, temperatura e estado do cache) antes/depois de cada patch.
+
+Nenhum destes passos requer aumentar clock, tensão, DRAM ou reservar 96 MiB de CMA. Esses ajustes continuam fora de escopo até a cadeia gráfica estável e medidas comparáveis.
