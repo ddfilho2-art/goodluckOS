@@ -180,10 +180,10 @@ jobs:
           ffmpeg -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=640x480:rate=30:duration=6' -an \
             -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -level 3.0 \
             -pix_fmt yuv420p -crf 28 -movflags +faststart "$APP/media/ga36-test-480p30.mp4" -y
+          (cd home && bash build.sh)
+          test -s home/out/home.tar
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,width,height,pix_fmt,r_frame_rate \
             -of default=noprint_wrappers=1 "$APP/media/ga36-test-480p30.mp4" > home/out/GA36-VIDEO-TEST-INFO.txt
-          bash home/build.sh
-          test -s home/out/home.tar
       - name: Create a HOME-only installer for the current-system baseline
         run: |
           set -euo pipefail

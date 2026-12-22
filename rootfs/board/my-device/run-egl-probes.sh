@@ -88,7 +88,8 @@ if [ "$HEADLESS" -eq 1 ]; then
     # Render-only mode allows diagnostics to run while the Control Center stays open.
     if [ -e /dev/dri/renderD128 ]; then
         try_lima /dev/dri/renderD128 surfaceless "LIMA GBM / RENDER NODE / SURFACELESS" && LIMA_PASS=1
-    elif [ -e /dev/dri/card0 ]; then
+    fi
+    if [ "$LIMA_PASS" -ne 1 ] && [ -e /dev/dri/card0 ]; then
         try_lima /dev/dri/card0 surfaceless "LIMA DIRECT CARD0 / SURFACELESS" && LIMA_PASS=1
     fi
 elif [ -n "$REQUESTED_NODE" ]; then
