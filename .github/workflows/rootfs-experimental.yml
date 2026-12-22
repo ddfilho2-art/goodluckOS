@@ -231,7 +231,8 @@ jobs:
           grep -qx 'pix_fmt=yuv420p' home/out/GA36-VIDEO-TEST-INFO.txt
           grep -qx 'r_frame_rate=30/1' home/out/GA36-VIDEO-TEST-INFO.txt
           grep -Eq '^profile=.*Baseline' home/out/GA36-VIDEO-TEST-INFO.txt
-          grep -Eq '^duration=6(\.0+)?      - name: Create a HOME-only installer for the current-system baseline
+          grep -Eq '^duration=6([.]0+)?$' home/out/GA36-VIDEO-TEST-INFO.txt
+      - name: Create a HOME-only installer for the current-system baseline
         run: |
           set -euo pipefail
           BASE="$RUNNER_TEMP/ga36-baseline-installer"
