@@ -55,28 +55,49 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist/package/.local/share/applications dist/package/SOURCE
+          mkdir -p dist/package/.local/share/ga36-benchmark dist/package/.local/share/applications
+          cp dist/package/.local/bin/ga36-benchmark-gui dist/package/.local/share/ga36-benchmark/
+          cat > dist/package/.local/share/ga36-benchmark/launch.sh <<'LAUNCH'
+          #!/bin/sh
+          BIN=/home/player/.local/share/ga36-benchmark/ga36-benchmark-gui
+          RUN=/tmp/ga36-benchmark-gui
+          ERR=/home/player/GA36-BENCHMARK-APP-ERROR.txt
+          if [ ! -s "$BIN" ]; then
+            echo "Executavel ausente: $BIN" > "$ERR"
+            exit 10
+          fi
+          cp "$BIN" "$RUN" 2>/dev/null || { echo "Falha ao copiar executavel para /tmp" > "$ERR"; exit 11; }
+          chmod 755 "$RUN" || { echo "Falha ao habilitar execucao em /tmp" > "$ERR"; exit 12; }
+          "$RUN"
+          RC=$?
+          if [ "$RC" -ne 0 ]; then
+            echo "GA36 GUI terminou com codigo $RC. Consulte /dev/shm/application/application.log." > "$ERR"
+          fi
+          exit "$RC"
+          LAUNCH
           cat > dist/package/.local/share/applications/ga36-benchmark-gui.puppy <<'APP'
           [ENTRY]
           CATEGORY=System
           NAME=GA36 Diagnostico
           DESCRIPTION=Dados do sistema, testes opcionais e relatorio TXT na raiz da HOME.
-          COMMAND=/home/player/.local/bin/ga36-benchmark-gui
+          COMMAND=/bin/sh /home/player/.local/share/ga36-benchmark/launch.sh
           APP
           cp tools/ga36-benchmark-gui/src/ga36-benchmark-gui.cpp dist/package/SOURCE/
           cat > dist/package/INSTALAR_NO_HOME.ps1 <<'PS1'
           $ErrorActionPreference = 'Stop'
           $payload = Join-Path $PSScriptRoot 'package'
-          if (-not (Test-Path (Join-Path $payload '.local\bin\ga36-benchmark-gui'))) { throw 'Executavel GA36 nao encontrado no pacote.' }
+          if (-not (Test-Path (Join-Path $payload '.local\share\ga36-benchmark\ga36-benchmark-gui'))) { throw 'Executavel GA36 nao encontrado no pacote.' }
           $vol = Get-Volume | Where-Object { $_.FileSystemLabel -eq 'HOME' -and $_.DriveLetter } | Select-Object -First 1
           if (-not $vol) { throw 'Particao HOME nao encontrada. Conecte o microSD e confirme o rotulo HOME.' }
           $root = "$($vol.DriveLetter):\"
-          $binDir = Join-Path $root '.local\bin'
+          $appBin = Join-Path $root '.local\share\ga36-benchmark'
           $appDir = Join-Path $root '.local\share\applications'
-          New-Item -ItemType Directory -Force -Path $binDir,$appDir | Out-Null
-          Copy-Item (Join-Path $payload '.local\bin\ga36-benchmark-gui') (Join-Path $binDir 'ga36-benchmark-gui') -Force
+          New-Item -ItemType Directory -Force -Path $appBin,$appDir | Out-Null
+          Copy-Item (Join-Path $payload '.local\share\ga36-benchmark\*') $appBin -Recurse -Force
           Copy-Item (Join-Path $payload '.local\share\applications\ga36-benchmark-gui.puppy') $appDir -Force
           Set-Content -Path (Join-Path $root 'GA36-BENCHMARK-GUI-INSTALLED.txt') -Encoding UTF8 -Value @('GA36 GUI Benchmark installed','Menu: System > GA36 Diagnostico','Report: GA36-BENCHMARK-REPORT.txt','Details: GA36-BENCHMARK-DETAILS.txt','Status: GA36-BENCHMARK-STATUS.txt','Log: GA36-BENCHMARK-EXECUTION.log')
-          if (-not (Test-Path (Join-Path $binDir 'ga36-benchmark-gui'))) { throw 'Verificacao do executavel falhou.' }
+          if (-not (Test-Path (Join-Path $appBin 'ga36-benchmark-gui'))) { throw 'Verificacao do executavel falhou.' }
+          if (-not (Test-Path (Join-Path $appBin 'launch.sh'))) { throw 'Verificacao do iniciador falhou.' }
           Write-Host "Aplicacao instalada em $root" -ForegroundColor Green
           PS1
           cat > dist/package/INSTALAR_NO_HOME.bat <<'BAT'
