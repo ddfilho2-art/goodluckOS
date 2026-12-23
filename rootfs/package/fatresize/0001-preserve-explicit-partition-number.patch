@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: GoodLuckOS Integration <noreply@example.invalid>
-Date: Wed, 23 Dec 2026 06:25:00 -0300
+Date: Wed, 23 Dec 2026 06:30:00 -0300
 Subject: [PATCH] fatresize: preserve explicitly requested partition number
 
 When -n is supplied before the device argument, get_device() must not
@@ -8,16 +8,20 @@ replace it with a guessed partition number from the parent disk path.
 This matters for MMC names such as /dev/mmcblk0p2.
 
 ---
- fatresize.c | 3 ++-
- 1 file changed, 2 insertions(+), 1 deletion(-)
+ fatresize.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
 
 diff --git a/fatresize.c b/fatresize.c
 --- a/fatresize.c
 +++ b/fatresize.c
-@@ -212,1 +212,2 @@
+@@ -204,7 +204,9 @@
+   } else {
 -    opts.pnum = get_partnum(devname);
-+    if (opts.pnum <= 0)
++    if (opts.pnum <= 0) {
 +      opts.pnum = get_partnum(devname);
++    }
+   }
+   ped_device_destroy(peddev);
    opts.device = devname;
 -- 
 2.43.0
