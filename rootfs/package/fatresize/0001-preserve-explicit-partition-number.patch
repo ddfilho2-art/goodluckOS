@@ -8,13 +8,13 @@ it with a guessed number from the parent disk path. This is required for
 MMC devices such as /dev/mmcblk0p2.
 
 ---
- fatresize.c | 4 +++-
- 1 file changed, 3 insertions(+), 1 deletion(-)
+ fatresize.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
 
 diff --git a/fatresize.c b/fatresize.c
 --- a/fatresize.c
 +++ b/fatresize.c
-@@ -212,1 +212,3 @@
+@@ -212,2 +212,3 @@
 -    opts.pnum = get_partnum(devname);
 +    if (opts.pnum <= 0)
 +      opts.pnum = get_partnum(devname);
