@@ -14,14 +14,10 @@ This matters for MMC names such as /dev/mmcblk0p2.
 diff --git a/fatresize.c b/fatresize.c
 --- a/fatresize.c
 +++ b/fatresize.c
-@@ -201,7 +201,8 @@ static int get_device(char *dev) {
-     }
-   } else {
+@@
 -    opts.pnum = get_partnum(devname);
 +    if (opts.pnum <= 0)
 +      opts.pnum = get_partnum(devname);
-   }
-   ped_device_destroy(peddev);
    opts.device = devname;
 -- 
 2.43.0
