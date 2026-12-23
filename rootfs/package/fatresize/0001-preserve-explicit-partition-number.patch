@@ -8,14 +8,15 @@ with a guessed value based on the parent disk path. This matters for MMC
 device names such as /dev/mmcblk0p2, where the parent device is /dev/mmcblk0.
 
 ---
+---
  fatresize.c | 3 ++-
  1 file changed, 2 insertions(+), 1 deletion(-)
 
-diff --git a/fatresize.c b/fatresize.c
-index 0000000..0000000 100644
 --- a/fatresize.c
 +++ b/fatresize.c
-@@ -205,7 +205,8 @@ static int get_device(char *dev) {
+@@ -204,7 +204,8 @@ static int get_device(char *dev) {
+     if (!peddev) {
+       free(devname);
        return 0;
      }
    } else {
@@ -25,5 +26,5 @@ index 0000000..0000000 100644
    }
    ped_device_destroy(peddev);
    opts.device = devname;
--- 
+--
 2.43.0
