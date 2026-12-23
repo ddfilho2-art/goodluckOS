@@ -16,7 +16,9 @@ HOME_UNMOUNTED=0
 is_number() { case "$1" in ''|*[!0-9]*) return 1 ;; *) return 0 ;; esac; }
 log() {
     echo "$@" >> "$LOG"
-    ( timeout 1 sh -c "echo \"\$1\" > \"$CONSOLE\"" _ "$*" ) 2>/dev/null &
+    if [ -w "$CONSOLE" ]; then
+        echo "$*" > "$CONSOLE" 2>/dev/null || true
+    fi
 }
 : > "$LOG"
 log "-- resize-home (non-destructive FAT resize): $(date) --"
