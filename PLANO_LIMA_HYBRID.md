@@ -98,3 +98,12 @@ A compilação passa a incluir parted + fatresize, com verificações estáticas
 ### Eliminação da coleta redundante de baseline — 22/12/2026
 
 A etapa de instalar o pacote HOME de baseline e executar o Control Center no sistema antigo foi removida do fluxo de trabalho. O build gera somente o HOME que será integrado à imagem final. O Control Center permanece disponível na imagem como ferramenta opcional de manutenção, mas não é pré-requisito de instalação nem será usado para repetir o inventário já conhecido.
+
+
+## 2026-12-24 — Falha do launcher ao selecionar Softpipe
+
+- No primeiro teste físico da imagem Panel 1, selecionar Softpipe fez o appd entrar em ciclo de reinício: `starting launcher` seguido de `launcher exited (rc=139)`.
+- `139` corresponde à saída por SIGSEGV. A análise do código identificou que `gpu-driver.sh` estava em `/etc/profile.d`, carregado tanto pela sessão de login do Puppy quanto pelas aplicações. Assim, `LD_LIBRARY_PATH`, `GALLIUM_DRIVER=softpipe` e variáveis Mesa eram aplicadas também ao launcher.
+- Correção preparada: exigir `GOODLUCKOS_APPLY_GPU_PROFILE=1` para carregar o perfil e fazer o appctl aplicar esse marcador somente no processo da aplicação. O launcher volta a usar o ambiente Stock, preservando o menu mesmo que um teste gráfico falhe.
+- Recuperação do cartão já gravado: editar `HOME/.local/share/goodluckos/gpu-driver-profile.txt` pelo Windows e substituir o conteúdo por `stock`; não é necessário regravar a imagem.
+- Validação pendente após build e novo teste físico: abrir Puppy com perfil Softpipe selecionado, iniciar/fechar um app de teste, e confirmar retorno ao launcher. Não considerar Softpipe validado até o teste no hardware GA36-MB A33 Gecko.

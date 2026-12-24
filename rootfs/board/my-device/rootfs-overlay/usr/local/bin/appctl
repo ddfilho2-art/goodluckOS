@@ -127,6 +127,12 @@ cg_stop() {
     return 0
 }
 
+# Quote one argument so app command strings survive the nested login shell.
+shell_quote() {
+    _quoted=$(printf '%s' "$1" | sed "s/'/'\\\\''/g")
+    printf "'%s'" "$_quoted"
+}
+
 # ------------------------------------------------------------- spawn logic ---
 # spawn <launcher|app> <command-string> <logfile> [terminal_mode=0|1]
 # Runs the command as $RUN_USER inside its cgroup. A watcher subshell reports
@@ -138,6 +144,13 @@ spawn() {
         launcher) LAUNCHER_GEN=$_g ;;
         app)      APP_GEN=$_g ;;
     esac
+    # The global /etc/profile is shared by launcher and app logins. Apply
+    # the persisted Mesa profile only inside the application process, never
+    # to Puppy itself; a broken experimental renderer must not brick the UI.
+    if [ "$_role" = app ]; then
+        _quoted_cmd=$(shell_quote "$_cmd") || exit 111
+        _cmd="GOODLUCKOS_APPLY_GPU_PROFILE=1; export GOODLUCKOS_APPLY_GPU_PROFILE; . /etc/profile.d/gpu-driver.sh; unset GOODLUCKOS_APPLY_GPU_PROFILE; exec /bin/sh -c $_quoted_cmd"
+    fi
     (
         exec 3<&-                      # don't leak the control FIFO to children
         if [ "$_term" = 1 ]; then

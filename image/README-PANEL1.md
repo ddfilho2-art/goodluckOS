@@ -57,6 +57,6 @@ A imagem oferece três perfis globais. O padrão inicial é **Stock**, para pres
 1. Abra **System > System Settings**.
 2. Em **Graphics Driver**, escolha Stock, Lima (aceleração experimental da Mali-400) ou Softpipe (renderização por CPU).
 3. Pressione **Apply GPU Profile and Reboot** e confirme.
-4. O perfil passa a valer para os aplicativos iniciados depois da reinicialização. O RetroArch normal segue o perfil global; a entrada explícita **RetroArch (Lima Experimental)** sempre força Lima.
+4. O perfil passa a valer para os aplicativos iniciados depois da reinicialização. O launcher Puppy permanece sempre no ambiente Stock, para que uma falha em um perfil experimental não impeça a abertura da interface. O RetroArch normal segue o perfil selecionado; a entrada explícita **RetroArch (Lima Experimental)** sempre força Lima.
 
-**Recuperação sem terminal:** o perfil fica salvo em `.local/share/goodluckos/gpu-driver-profile.txt` na partição HOME. Se Lima impedir a abertura da interface, conecte o microSD ao Windows, abra HOME, edite esse arquivo para conter somente `stock`, salve, ejete com segurança e reinicie o console.
+**Recuperação sem terminal:** o perfil fica salvo em `.local/share/goodluckos/gpu-driver-profile.txt` na partição HOME. Se um perfil experimental causar falhas em aplicativos, conecte o microSD ao Windows, abra HOME, edite esse arquivo para conter somente `stock`, salve, ejete com segurança e reinicie o console. O launcher permanece isolado do perfil experimental.

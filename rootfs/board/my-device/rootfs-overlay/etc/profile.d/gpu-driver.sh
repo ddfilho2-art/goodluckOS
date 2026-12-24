@@ -1,5 +1,9 @@
 #!/bin/sh
 # Global GPU profile for applications launched through GoodLuckOS appd.
+# appd starts the launcher and applications through login shells. Keep the
+# graphical launcher on the known-good stock stack; apply experimental Mesa
+# variables only to the app process explicitly wrapped by appctl.
+[ "${GOODLUCKOS_APPLY_GPU_PROFILE:-0}" = "1" ] || return 0
 # The setting lives on HOME so it can be recovered or edited from Windows.
 PROFILE_FILE=/home/player/.local/share/goodluckos/gpu-driver-profile.txt
 GPU_PROFILE=stock
