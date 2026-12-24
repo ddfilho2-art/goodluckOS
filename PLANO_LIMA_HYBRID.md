@@ -118,3 +118,12 @@ A etapa de instalar o pacote HOME de baseline e executar o Control Center no sis
 - Regressão adicionada: a imagem de kernel precisa conter o phandle `usb0-vbus-supply` no nó `/soc/phy@1c19400`; o Dockerfile verifica o DTB compilado com `fdtget`, e o workflow verifica a declaração no DTS.
 - A imagem #209 não deve ser reutilizada para novos testes. Próxima entrega: imagem integral nova, com kernel, rootfs e HOME reconstruídos no mesmo workflow; não enviar overlay avulso.
 - Validação física ainda pendente: confirmar que o MUSB deixa de repetir VBUS_ERROR, que o boot alcança o Puppy e que host OTG/gadget MTP continuam operacionais.
+
+
+## 2026-12-24 — Rebuild completo após correção USB OTG
+
+- Commit técnico: `082f2d236a468162f1371a47725d35f9bf73428d`.
+- A execução de imagem solicitada deve reconstruir kernel 7.3.8 + DTB Panel 1, Buildroot/rootfs, HOME e imagem bruta completa no mesmo workflow.
+- Não publicar artefato parcial como entrega. A entrega válida é `goodluckos_ga36mb_a33_gecko_panel1.img.gz` dentro do ZIP do artefato completo, acompanhada de checksums, BUILDINFO e extrator Windows.
+- Critérios estáticos: DTB compilado contém `usb0-vbus-supply` no nó `/soc/phy@1c19400`; imagem validada contra base/bootloader; payloads Rootfs e HOME presentes; checksums verificados.
+- Teste físico após entrega: boot até Puppy, ausência de ciclo MUSB VBUS_ERROR, USB OTG host com periférico e USB gadget conectado ao PC. A imagem só fica homologada após esse teste.
