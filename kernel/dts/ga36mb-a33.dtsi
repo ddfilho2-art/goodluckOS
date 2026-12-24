@@ -56,6 +56,11 @@
     };
 };
 
+&axp22x {
+    /* Enable the AXP223 VBUS boost when USB enters host mode. */
+    x-powers,drive-vbus-en;
+};
+
 &ths {
     status = "okay";
 };

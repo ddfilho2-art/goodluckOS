@@ -127,3 +127,13 @@ A etapa de instalar o pacote HOME de baseline e executar o Control Center no sis
 - Não publicar artefato parcial como entrega. A entrega válida é `goodluckos_ga36mb_a33_gecko_panel1.img.gz` dentro do ZIP do artefato completo, acompanhada de checksums, BUILDINFO e extrator Windows.
 - Critérios estáticos: DTB compilado contém `usb0-vbus-supply` no nó `/soc/phy@1c19400`; imagem validada contra base/bootloader; payloads Rootfs e HOME presentes; checksums verificados.
 - Teste físico após entrega: boot até Puppy, ausência de ciclo MUSB VBUS_ERROR, USB OTG host com periférico e USB gadget conectado ao PC. A imagem só fica homologada após esse teste.
+
+
+## 2026-12-24 — Revisão da falha da execução #210 e VBUS AXP223
+
+- A execução #210 falhou na etapa Dockerfile: uma expressão grep foi gravada sem fechamento de aspas, causando `Syntax error: Unterminated quoted string`. A falha era na validação adicionada, não na compilação C do kernel.
+- A revisão do Device Tree identificou que o A33 já ligava `usb0_vbus-supply = <&reg_drivevbus>`, mas não habilitava explicitamente o boost de VBUS do AXP223.
+- O Device Tree A23 de referência do próprio projeto contém `&axp22x { x-powers,drive-vbus-en; };`. A correção A33 agora replica esse requisito, mantendo o vínculo do regulador no USB PHY.
+- A validação do build foi substituída por duas verificações simples sobre o DTB compilado com `fdtdump`: presença de `x-powers,drive-vbus-en` e `usb0_vbus-supply`. Isso evita caminhos de nó hardcoded e expressões shell frágeis.
+- Revisão complementar: não alterar o modo OTG nem desabilitar MUSB. Validar a presença das duas propriedades no DTB final antes de montar a imagem completa.
+- A correção de compilação não prova que a VBUS física está funcional; o teste de host/periférico USB continua obrigatório no hardware.

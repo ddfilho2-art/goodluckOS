@@ -68,3 +68,8 @@ A PHY USB0 usa `usb0_vbus_power-supply` para detecção e `usb0_vbus-supply`
 para acionar a alimentação de 5 V quando o conector entra em modo host.
 A ausência da segunda ligação pode gerar `VBUS_ERROR in a_wait_vrise` no
 MUSB. A compilação verifica a presença do phandle no DTB Panel 1 final.
+
+
+### USB OTG / VBUS no A33
+
+O Device Tree A33 mantém o vínculo `usb0_vbus-supply` com `reg_drivevbus` e habilita `x-powers,drive-vbus-en` no AXP223. O build verifica as duas propriedades no DTB Panel 1 já compilado. A validação de software não substitui o teste físico de alimentação VBUS e periféricos USB no console.
