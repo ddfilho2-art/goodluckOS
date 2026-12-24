@@ -298,6 +298,8 @@
 &usbphy {
     usb0_id_det-gpios = <&pio 7 8 GPIO_ACTIVE_HIGH>;
     usb0_vbus_power-supply = <&usb_power_supply>;
+    /* Drive the OTG connector's 5 V VBUS when the port enters host mode. */
+    usb0_vbus-supply = <&reg_drivevbus>;
     status = "okay";
 };
 

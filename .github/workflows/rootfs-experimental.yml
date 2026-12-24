@@ -172,7 +172,9 @@ jobs:
           assert "CONFIG_MEDIA_CONTROLLER=y" in cfg
           assert "CONFIG_RESET_CONTROLLER=y" in cfg
           assert "CONFIG_VIDEO_SUNXI_CEDRUS=y" in cfg
-          print("A33 Panel 1 kernel, Lima Kconfig and DTB validated")
+          dts=Path("kernel/dts/ga36mb.dtsi").read_text()
+          assert "usb0_vbus-supply = <&reg_drivevbus>;" in dts
+          print("A33 Panel 1 kernel, Lima Kconfig, OTG VBUS supply and DTB validated")
           PY
       - uses: actions/upload-artifact@v4
         with:

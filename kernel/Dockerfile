@@ -183,6 +183,59 @@ RUN ./scripts/config --enable CONFIG_DRM_PANEL_JD9366 && \
 
 RUN make -j$(nproc) zImage dtbs
 RUN fdtget -t s arch/arm/boot/dts/allwinner/ga36mb-a33-panel1.dtb /soc/video-codec@1c0e000 compatible | grep -qx allwinner,sun8i-a33-video-engine
+# A33 OTG host mode must have its VBUS regulator connected; otherwise MUSB
+# repeatedly reports VBUS_ERROR while waiting for the port's 5 V rail.
+RUN fdtget -t x arch/arm/boot/dts/allwinner/ga36mb-a33-panel1.dtb /soc/phy@1c19400 usb0-vbus-supply | grep -Eq '^[0-9a-fA-F]+
+
+RUN cat arch/arm/boot/zImage arch/arm/boot/dts/allwinner/ga36mb-a23-panel1.dtb > arch/arm/boot/zImage_with_dtb_a23_panel1
+RUN cat arch/arm/boot/zImage arch/arm/boot/dts/allwinner/ga36mb-a23-panel2.dtb > arch/arm/boot/zImage_with_dtb_a23_panel2
+RUN cat arch/arm/boot/zImage arch/arm/boot/dts/allwinner/ga36mb-a33-panel1.dtb > arch/arm/boot/zImage_with_dtb_a33_panel1
+RUN cat arch/arm/boot/zImage arch/arm/boot/dts/allwinner/ga36mb-a33-panel2.dtb > arch/arm/boot/zImage_with_dtb_a33_panel2
+
+RUN touch empty_ramdisk
+RUN mkbootimg \
+    --kernel arch/arm/boot/zImage_with_dtb_a23_panel1 \
+    --ramdisk empty_ramdisk \
+    --base 0x40000000 \
+    --board sun8i \
+    --pagesize 2048 \
+    -o /src/android_boot_a23_panel1.img
+
+RUN mkbootimg \
+    --kernel arch/arm/boot/zImage_with_dtb_a23_panel2 \
+    --ramdisk empty_ramdisk \
+    --base 0x40000000 \
+    --board sun8i \
+    --pagesize 2048 \
+    -o /src/android_boot_a23_panel2.img
+
+RUN mkbootimg \
+    --kernel arch/arm/boot/zImage_with_dtb_a33_panel1 \
+    --ramdisk empty_ramdisk \
+    --base 0x40000000 \
+    --board sun8i \
+    --pagesize 2048 \
+    -o /src/android_boot_a33_panel1.img
+
+RUN mkbootimg \
+    --kernel arch/arm/boot/zImage_with_dtb_a33_panel2 \
+    --ramdisk empty_ramdisk \
+    --base 0x40000000 \
+    --board sun8i \
+    --pagesize 2048 \
+    -o /src/android_boot_a33_panel2.img
+
+FROM scratch AS artifacts
+COPY --from=kernel_builder /src/android_boot_a23_panel1.img ./android_boot_a23_panel1.img
+COPY --from=kernel_builder /src/android_boot_a23_panel2.img ./android_boot_a23_panel2.img
+COPY --from=kernel_builder /src/android_boot_a33_panel1.img ./android_boot_a33_panel1.img
+COPY --from=kernel_builder /src/android_boot_a33_panel2.img ./android_boot_a33_panel2.img
+COPY --from=kernel_builder /src/linux/arch/arm/boot/dts/allwinner/ga36mb-a23-panel1.dtb ./dtb/ga36mb-a23-panel1.dtb
+COPY --from=kernel_builder /src/linux/arch/arm/boot/dts/allwinner/ga36mb-a23-panel2.dtb ./dtb/ga36mb-a23-panel2.dtb
+COPY --from=kernel_builder /src/linux/arch/arm/boot/dts/allwinner/ga36mb-a33-panel1.dtb ./dtb/ga36mb-a33-panel1.dtb
+COPY --from=kernel_builder /src/linux/arch/arm/boot/dts/allwinner/ga36mb-a33-panel2.dtb ./dtb/ga36mb-a33-panel2.dtb
+COPY --from=kernel_builder /src/linux/.config ./kernel_config.txt
+
 
 RUN cat arch/arm/boot/zImage arch/arm/boot/dts/allwinner/ga36mb-a23-panel1.dtb > arch/arm/boot/zImage_with_dtb_a23_panel1
 RUN cat arch/arm/boot/zImage arch/arm/boot/dts/allwinner/ga36mb-a23-panel2.dtb > arch/arm/boot/zImage_with_dtb_a23_panel2

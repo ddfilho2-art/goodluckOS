@@ -43,3 +43,11 @@ If you want to test changes to the kernel without rebuilding/reflashing the enti
 3. Run `lsblk` to identify the sd card device (not a partition)
 4. Flash `out/android_boot.img` with `sudo dd if=out/android_boot_a33.img bs=512 seek=172032 conv=notrunc status=progress of=/dev/sdX` where `sdX` is your microSD card device, and `a33` is `a23` if that's the SoC your unit has.
 5. Run `sync` to make sure the bits are fully written to the microSD card.
+
+
+### USB OTG power
+
+The A33 OTG PHY must reference both the VBUS-detect power supply and the regulator
+that drives 5 V onto the connector. The GA36-MB Device Tree connects
+`usb0_vbus-supply` to `reg_drivevbus`. The kernel build checks the compiled
+Panel 1 DTB for this phandle so host-mode VBUS cannot silently lose its supply.

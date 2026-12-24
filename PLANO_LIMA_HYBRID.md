@@ -107,3 +107,14 @@ A etapa de instalar o pacote HOME de baseline e executar o Control Center no sis
 - Correção preparada: exigir `GOODLUCKOS_APPLY_GPU_PROFILE=1` para carregar o perfil e fazer o appctl aplicar esse marcador somente no processo da aplicação. O launcher volta a usar o ambiente Stock, preservando o menu mesmo que um teste gráfico falhe.
 - Recuperação do cartão já gravado: editar `HOME/.local/share/goodluckos/gpu-driver-profile.txt` pelo Windows e substituir o conteúdo por `stock`; não é necessário regravar a imagem.
 - Validação pendente após build e novo teste físico: abrir Puppy com perfil Softpipe selecionado, iniciar/fechar um app de teste, e confirmar retorno ao launcher. Não considerar Softpipe validado até o teste no hardware GA36-MB A33 Gecko.
+
+
+## 2026-12-24 — Boot parado com MUSB VBUS_ERROR
+
+- Foto do primeiro boot da imagem da execução #209 mostra o kernel depois do pivot_root, criação do zram e inicialização do udev. O erro repetido é `musb-hdrc.2.auto: VBUS_ERROR in a_wait_vrise`, com tentativas na porta 1.
+- O aviso FAT de volume não desmontado e a mensagem `resize-home: no request flag - nothing to do` não são, isoladamente, falhas fatais: a segunda é o caminho normal quando o usuário ainda não solicitou expansão. O timestamp de 1970 indica relógio ainda não sincronizado nessa fase inicial.
+- Comparação do Device Tree GA36-MB com Device Trees A33 upstream (VStar/OLinuXino e binding da PHY): nosso `&usbphy` já declarava `usb0_vbus_power-supply`, mas omitia `usb0_vbus-supply = <&reg_drivevbus>`. O regulador AXP223 `reg_drivevbus` estava habilitado, porém sem vínculo ao USB0 PHY.
+- Correção: ligar `usb0_vbus-supply` a `reg_drivevbus`, mantendo `dr_mode = "otg"` e o GPIO ID, para preservar host OTG e gadget USB. Não rebaixar para `peripheral`, pois isso eliminaria o modo host e dongles USB.
+- Regressão adicionada: a imagem de kernel precisa conter o phandle `usb0-vbus-supply` no nó `/soc/phy@1c19400`; o Dockerfile verifica o DTB compilado com `fdtget`, e o workflow verifica a declaração no DTS.
+- A imagem #209 não deve ser reutilizada para novos testes. Próxima entrega: imagem integral nova, com kernel, rootfs e HOME reconstruídos no mesmo workflow; não enviar overlay avulso.
+- Validação física ainda pendente: confirmar que o MUSB deixa de repetir VBUS_ERROR, que o boot alcança o Puppy e que host OTG/gadget MTP continuam operacionais.

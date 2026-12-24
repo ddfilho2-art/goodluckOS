@@ -5,7 +5,7 @@ Imagem de teste para GA36-MB A33 Gecko com painel Panel 1.
 ## Componentes
 - Base oficial GoodLuckOS A33 Panel 1, mantendo MBR e geometria original.
 - Bootloader recuperado do prefixo stock oficial GA36-MB A33 Gecko.
-- Kernel Linux 7.3.8 e Device Tree ga36mb-a33-panel1.dtb.
+- Kernel Linux 7.3.8 e Device Tree ga36mb-a33-panel1.dtb, com alimentação VBUS do OTG ligada ao regulador AXP223 (`reg_drivevbus`).
 - Rootfs Buildroot 2026.11 e HOME do mesmo commit.
 - Mesa 26.2.8 Lima + Softpipe integrada isoladamente em /opt/goodluckos-gpu.
 - RetroArch padrão preservado; atalho experimental separado para Lima.
@@ -60,3 +60,11 @@ A imagem oferece três perfis globais. O padrão inicial é **Stock**, para pres
 4. O perfil passa a valer para os aplicativos iniciados depois da reinicialização. O launcher Puppy permanece sempre no ambiente Stock, para que uma falha em um perfil experimental não impeça a abertura da interface. O RetroArch normal segue o perfil selecionado; a entrada explícita **RetroArch (Lima Experimental)** sempre força Lima.
 
 **Recuperação sem terminal:** o perfil fica salvo em `.local/share/goodluckos/gpu-driver-profile.txt` na partição HOME. Se um perfil experimental causar falhas em aplicativos, conecte o microSD ao Windows, abra HOME, edite esse arquivo para conter somente `stock`, salve, ejete com segurança e reinicie o console. O launcher permanece isolado do perfil experimental.
+
+
+## USB OTG — correção de VBUS
+
+A PHY USB0 usa `usb0_vbus_power-supply` para detecção e `usb0_vbus-supply`
+para acionar a alimentação de 5 V quando o conector entra em modo host.
+A ausência da segunda ligação pode gerar `VBUS_ERROR in a_wait_vrise` no
+MUSB. A compilação verifica a presença do phandle no DTB Panel 1 final.
