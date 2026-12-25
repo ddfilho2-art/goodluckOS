@@ -6,7 +6,9 @@ PIDFILE=/run/usb-gadget-start.pid
 
 log_stage() {
     mkdir -p /var/log 2>/dev/null
-    printf '%s %s\n' "$(date +%s)" "$*" >> "$LOG" 2>/dev/null
+    stamp=$(date +%s 2>/dev/null)
+    printf '%s %s\n' "${stamp:-unknown}" "$*" >> "$LOG" 2>/dev/null
+    printf '%s %s\n' "${stamp:-unknown}" "$*" >> /home/player/usb-gadget.log 2>/dev/null || true
     echo "<6>goodluckOS USB: $*" > /dev/kmsg 2>/dev/null || true
 }
 
