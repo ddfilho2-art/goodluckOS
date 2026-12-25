@@ -56,7 +56,7 @@
     };
 };
 
-/* USB OTG ID detection: PH8 must be explicitly muxed as GPIO input. */
+/* USB OTG ID detection: PH8 is active-high in the shared board DTS and must be muxed as GPIO input with pull-up. */
 &pio {
     usb0_id_det_pin: usb0-id-det-pin {
         pins = "PH8";
