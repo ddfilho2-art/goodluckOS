@@ -56,6 +56,20 @@
     };
 };
 
+/* USB OTG ID detection: PH8 must be explicitly muxed as GPIO input. */
+&pio {
+    usb0_id_det_pin: usb0-id-det-pin {
+        pins = "PH8";
+        function = "gpio_in";
+        bias-pull-up;
+    };
+};
+
+&usbphy {
+    pinctrl-names = "default";
+    pinctrl-0 = <&usb0_id_det_pin>;
+};
+
 &axp22x {
     /* Enable the AXP223 VBUS boost when USB enters host mode. */
     x-powers,drive-vbus-en;
