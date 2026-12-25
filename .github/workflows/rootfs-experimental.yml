@@ -52,6 +52,8 @@ jobs:
           sh -n rootfs/board/my-device/rootfs-overlay/etc/init.d/S01resize-home
           sh -n rootfs/board/my-device/rootfs-overlay/etc/init.d/S30usb-gadget
           sh -n rootfs/board/my-device/rootfs-overlay/etc/init.d/rcS
+          grep -Fq 'HOME_LOG=/home/player/boot-sequence.log' rootfs/board/my-device/rootfs-overlay/etc/init.d/rcS
+          grep -Fq '/home/player/usb-gadget.log' rootfs/board/my-device/rootfs-overlay/etc/init.d/S30usb-gadget
           grep -Fq 'SETTLE_TIMEOUT=8' rootfs/board/my-device/post-build.sh
           grep -Fq 'start-worker' rootfs/board/my-device/rootfs-overlay/etc/init.d/S30usb-gadget
           grep -Fq 'queued non-blocking USB gadget worker' rootfs/board/my-device/rootfs-overlay/etc/init.d/S30usb-gadget
