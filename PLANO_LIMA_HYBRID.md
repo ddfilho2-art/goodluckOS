@@ -149,3 +149,15 @@ A etapa de instalar o pacote HOME de baseline e executar o Control Center no sis
 - Commit funcional: `ff9b13aa8c5c71f800b0ab92c80dd324af6128b7`; commit de validação: `20ac6fc94f9909b2a4e0a3c9d2b9088481365bf6`; documentação de polaridade: `9ef7a37a88e500c7066bec5b67001175a1ce90de`.
 - Pipeline de imagem completa iniciada: execução #51819730903 (`integration/ga36-suite-next`). Ela recompila kernel/DTB, Buildroot/rootfs, HOME e monta a imagem flashável completa. Não liberar artefatos de kernel isolados.
 - Critério físico após a entrega: inicialização sem repetição de VBUS_ERROR, enumeração do USB OTG em host, funcionamento do gadget USB/MTP e preservação do boot Panel 1. A compilação estática não comprova alimentação física de 5 V; isso permanece pendente de teste no aparelho.
+
+## 2026-12-25 — Build completo #51819730903 e auditoria do artefato
+
+- GitHub Actions terminou com sucesso (4/4 jobs): kernel Linux 7.3.8/DTB; Buildroot + Mesa; HOME/diagnósticos; montagem da imagem flashável completa.
+- Artefato completo: `goodluckos-ga36mb-a33-gecko-panel1-compressed-image`, 136,667,847 bytes; contém imagem `.img.gz`, checksums SHA-256, BUILDINFO, README de instalação e extratores PowerShell/BAT.
+- ZIP baixado e testado integralmente (`unzip -t`: OK); stream gzip validado (`gzip -t`: OK). SHA-256 do `.img.gz` conferido: `398cbae907de2f5fcbbacac02e749e4bb909baaa4da78aa1c30c9fa08adbcca9`.
+- Imagem descompactada para auditoria independente: 1,073,741,824 bytes. SHA-256 da imagem bruta confere exatamente com BUILDINFO e arquivo de checksum: `95fb2f933b257444f6a6c7cb2ec06b9a74639e1ca826553ca9aaf173766314b0`. MBR válido (assinatura 55aa); partição Linux ext4 começa em 128 MiB e ocupa 384 MiB; HOME FAT32 começa em 512 MiB e tem 512 MiB na imagem-base, aguardando expansão no primeiro boot do cartão de 256 GB.
+- Auditoria direta do DTB extraído do artefato do kernel: PHY `/soc/phy@1c19400` tem `pinctrl-names = "default"`, `pinctrl-0` apontando para o grupo `usb0-id-det-pin`; grupo configura PH8 como `gpio_in` com `bias-pull-up`. O DTB também contém `x-powers,drive-vbus-en` no nó compatível com AXP223.
+- Referência do phandle resolvida no DTB: `usb0_vbus-supply` da USB PHY aponta para `/soc/rsb@1f03400/pmic@3a3/regulators/drivevbus`, cujo regulador está `okay`. Portanto, as três partes da correção (ID PH8, enable AXP223 e supply USB0) estão efetivamente no DTB compilado, não apenas no código-fonte.
+- Build estático aprovado; validação física continua PENDENTE: boot real, ausência de VBUS_ERROR, host OTG com periférico, gadget/MTP, LCD, áudio, controles e estabilidade. Não declarar USB ou gráficos acelerados homologados antes do teste no console.
+- A imagem não foi instalada nem gravada em cartão. O cartão original de 64 GB não foi acessado. O HOME de 256 GB deve ser expandido pelo item `System > Resize HOME Partition` no primeiro boot, antes de copiar arquivos.
+- Execução: https://github.com/ddfilho2-art/goodluckOS/actions/runs/51819730903
