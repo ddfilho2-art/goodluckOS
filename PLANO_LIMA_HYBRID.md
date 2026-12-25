@@ -174,3 +174,11 @@ A etapa de instalar o pacote HOME de baseline e executar o Control Center no sis
 - A primeira tentativa de edição dessas verificações deixou um comando de workflow incompleto; esse workflow inválido foi descartado e substituído por uma versão restaurada do commit anterior, com as verificações reaplicadas sem substituições de string que alterem o restante do YAML. A build final válida é a execução #51842162677.
 - Execução atual: https://github.com/ddfilho2-art/goodluckOS/actions/runs/51842162677. Kernel e Buildroot ainda em execução/validação; não há imagem nova liberada nesta etapa.
 - Teste físico permanece pendente após a build: observar se a interface chega ao setup/Puppy e, caso pare, ler `/var/log/boot-sequence.log` e `/var/log/usb-gadget.log` para identificar precisamente o serviço/etapa. A correção não altera o kernel, o DTB USB, o perfil gráfico padrão Stock ou o painel Panel 1.
+
+### Acesso aos diagnósticos sem interface gráfica
+
+Os arquivos de rastreamento agora são espelhados também na raiz da partição FAT32 HOME, já montada antes do `rcS`:
+- `/home/player/boot-sequence.log`
+- `/home/player/usb-gadget.log`
+
+Se a próxima inicialização ainda parar antes do Puppy, esses dois TXT poderão ser lidos no Windows ao conectar somente o cartão experimental. A mesma informação continua em `/var/log` e no kernel log. O workflow verifica a presença do espelhamento nos scripts antes da compilação.
