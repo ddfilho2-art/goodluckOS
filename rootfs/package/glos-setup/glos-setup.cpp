@@ -156,9 +156,28 @@ int main(int argc, char* argv[]) {
     IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG);
 
     SDL_Window* window = SDL_CreateWindow("goodluckOS Setup", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 640, 480, 0);
+    if (!window) {
+        std::cerr << "Setup SDL_CreateWindow failed: " << SDL_GetError() << "\n";
+        IMG_Quit();
+        SDL_Quit();
+        return 2;
+    }
     SDL_SetWindowResizable(window, SDL_FALSE);
 
     SDL_Renderer* renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_PRESENTVSYNC | SDL_RENDERER_ACCELERATED);
+    if (!renderer) {
+        const std::string acceleratedError = SDL_GetError();
+        std::cerr << "Setup accelerated renderer unavailable: " << acceleratedError
+                  << "; trying software renderer.\n";
+        renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
+    }
+    if (!renderer) {
+        std::cerr << "Setup software renderer also failed: " << SDL_GetError() << "\n";
+        SDL_DestroyWindow(window);
+        IMG_Quit();
+        SDL_Quit();
+        return 3;
+    }
 
     const char* iconDir = "/usr/share/icons/";
     // Load icons
