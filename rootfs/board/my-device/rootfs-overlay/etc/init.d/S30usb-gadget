@@ -74,11 +74,12 @@ case "$1" in
         "$0" start-worker </dev/null >> "$LOG" 2>&1 &
         worker_pid=$!
         echo "$worker_pid" > "$PIDFILE"
+        kill -0 "$worker_pid" 2>/dev/null || rm -f "$PIDFILE"
         log_stage "queued non-blocking USB gadget worker (pid=$worker_pid; mode=$MODE)"
         exit 0
     fi
 
-    trap 'rm -f "$PIDFILE"' EXIT
+    trap '[ "$(cat "$PIDFILE" 2>/dev/null)" = "$" ] && rm -f "$PIDFILE"' EXIT
     log_stage "worker entered (mode=$MODE)"
     echo "Starting USB Gadget (serial + $MODE)..."
 
