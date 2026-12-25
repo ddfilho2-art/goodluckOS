@@ -4,12 +4,15 @@
 # A service that blocks is identifiable by its last START record.
 #
 LOG=/var/log/boot-sequence.log
+HOME_LOG=/home/player/boot-sequence.log
 mkdir -p /var/log 2>/dev/null
 : > "$LOG"
+: > "$HOME_LOG" 2>/dev/null || true
 
 boot_mark() {
     stamp=$(date +%s 2>/dev/null)
     printf '%s %s\n' "${stamp:-unknown}" "$*" >> "$LOG" 2>/dev/null
+    printf '%s %s\n' "${stamp:-unknown}" "$*" >> "$HOME_LOG" 2>/dev/null || true
     echo "<6>goodluckOS boot: $*" > /dev/kmsg 2>/dev/null || true
 }
 
