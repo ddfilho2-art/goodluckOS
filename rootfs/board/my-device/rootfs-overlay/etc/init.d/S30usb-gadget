@@ -1,7 +1,14 @@
 #!/bin/sh
 
 G=/sys/kernel/config/usb_gadget/g1
-LOG=/tmp/usb-gadget.log
+LOG=/var/log/usb-gadget.log
+PIDFILE=/run/usb-gadget-start.pid
+
+log_stage() {
+    mkdir -p /var/log 2>/dev/null
+    printf '%s %s\n' "$(date +%s)" "$*" >> "$LOG" 2>/dev/null
+    echo "<6>goodluckOS USB: $*" > /dev/kmsg 2>/dev/null || true
+}
 
 # Next to the serial console the gadget offers MTP (default) or a USB network (NCM),
 # chosen with usb-mode.sh. The A23/A33 OTG controller has 5 IN endpoints and ACM, MTP and
@@ -53,14 +60,43 @@ remove_mode_functions() {
 }
 
 case "$1" in
-  start)
+  start|start-worker)
+    if [ "$1" = "start" ]; then
+        mkdir -p /run /var/log
+        if [ -r "$PIDFILE" ]; then
+            old_pid=$(cat "$PIDFILE" 2>/dev/null)
+            if [ -n "$old_pid" ] && kill -0 "$old_pid" 2>/dev/null; then
+                log_stage "worker already running (pid=$old_pid)"
+                exit 0
+            fi
+            rm -f "$PIDFILE"
+        fi
+        "$0" start-worker </dev/null >> "$LOG" 2>&1 &
+        worker_pid=$!
+        echo "$worker_pid" > "$PIDFILE"
+        log_stage "queued non-blocking USB gadget worker (pid=$worker_pid; mode=$MODE)"
+        exit 0
+    fi
+
+    trap 'rm -f "$PIDFILE"' EXIT
+    log_stage "worker entered (mode=$MODE)"
     echo "Starting USB Gadget (serial + $MODE)..."
 
-    mount -t configfs none /sys/kernel/config 2>/dev/null
+    log_stage "mounting configfs"
+    mount -t configfs none /sys/kernel/config 2>/dev/null || mountpoint -q /sys/kernel/config || {
+        log_stage "ERROR: configfs mount unavailable; USB gadget skipped"
+        exit 1
+    }
 
-    cd /sys/kernel/config/usb_gadget
+    cd /sys/kernel/config/usb_gadget || {
+        log_stage "ERROR: configfs usb_gadget directory unavailable"
+        exit 1
+    }
     mkdir -p g1
-    cd g1
+    cd g1 || {
+        log_stage "ERROR: cannot enter gadget config directory"
+        exit 1
+    }
 
     # Set Vendor/Product IDs (Linux Foundation defaults)
     echo 0x1d6b > idVendor
@@ -110,20 +146,37 @@ case "$1" in
     elif mkdir -p functions/ffs.mtp 2>/dev/null; then
         ln -s functions/ffs.mtp configs/c.1/
         mkdir -p /dev/ffs-mtp
-        mount -t functionfs mtp /dev/ffs-mtp
-        umtprd >/tmp/umtprd.log 2>&1 &
-        echo $! > /run/umtprd.pid
-        # The gadget can only bind once umtprd has written its descriptors (the endpoints appear)
-        i=0
-        while [ ! -e /dev/ffs-mtp/ep1 ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
-        # a TF-2 card mounted before umtprd started
-        /usr/local/bin/external-card.sh mtp
+        if ! mount -t functionfs mtp /dev/ffs-mtp >> "$LOG" 2>&1; then
+            log_stage "MTP FunctionFS mount failed; continuing with serial gadget"
+            rm -f "$G/configs/c.1/ffs.mtp"
+        else
+            umtprd >/tmp/umtprd.log 2>&1 &
+            echo $! > /run/umtprd.pid
+            # The gadget can only bind once umtprd has written its descriptors.
+            i=0
+            while [ ! -e /dev/ffs-mtp/ep1 ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+            if [ ! -e /dev/ffs-mtp/ep1 ]; then
+                log_stage "MTP descriptors did not appear within 5s; continuing with serial gadget"
+                kill "$(cat /run/umtprd.pid 2>/dev/null)" 2>/dev/null || true
+                rm -f /run/umtprd.pid "$G/configs/c.1/ffs.mtp"
+                umount /dev/ffs-mtp 2>/dev/null || true
+            else
+                log_stage "MTP FunctionFS descriptors ready"
+                /usr/local/bin/external-card.sh mtp
+            fi
+        fi
     fi
 
     # Bind the gadget to the USB Device Controller. If MTP keeps it from binding, drop MTP
     # and bind the serial console alone: losing the console is much worse than losing MTP.
-    UDC_NAME=$(ls /sys/class/udc)
-    if ! echo "$UDC_NAME" > UDC 2>>$LOG; then
+    UDC_NAME=$(ls /sys/class/udc 2>/dev/null | head -n 1)
+    if [ -z "$UDC_NAME" ]; then
+        log_stage "no USB Device Controller registered; worker exits without blocking boot"
+        exit 0
+    fi
+    log_stage "binding gadget to UDC $UDC_NAME"
+    if ! echo "$UDC_NAME" > UDC 2>>"$LOG"; then
+        log_stage "UDC bind failed; falling back to serial-only gadget"
         serial_only "bind failed"
     elif [ -L configs/c.1/ncm.usb0 ]; then
         # The console is 192.168.36.1; udhcpd (/etc/udhcpd.conf) gives the PC 192.168.36.2
@@ -136,6 +189,7 @@ case "$1" in
         start-stop-daemon -S -q -b -m -d / -p /run/udhcpc.usb0.pid -x /sbin/udhcpc -- -f -i usb0 -R \
             -s /usr/share/udhcpc/usb0.script -t 3 -T 3 -A 60 -x hostname:goodluckOS
     elif [ -L configs/c.1/ffs.mtp ]; then
+        log_stage "MTP gadget bound; host enumeration monitor scheduled"
         # The bind can succeed and the PC still not enumerate the device. With a cable in,
         # a working gadget reaches "configured" in a second or two; give it 15s.
         (
@@ -150,6 +204,14 @@ case "$1" in
     ;;
   stop)
     echo "Stopping USB Gadget..."
+    if [ -r "$PIDFILE" ]; then
+        worker_pid=$(cat "$PIDFILE" 2>/dev/null)
+        if [ -n "$worker_pid" ] && kill -0 "$worker_pid" 2>/dev/null; then
+            log_stage "stopping pending USB gadget worker pid=$worker_pid"
+            kill "$worker_pid" 2>/dev/null || true
+        fi
+        rm -f "$PIDFILE"
+    fi
 
     # With no USB cable the unbind hung on some units, which hung every shutdown and reboot
     # (rcK stops here). There is nothing to tear down before the power goes off anyway.
