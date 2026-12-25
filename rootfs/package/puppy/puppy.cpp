@@ -595,7 +595,19 @@ public:
         if (!window) { std::cerr << "SDL_CreateWindow failed: " << SDL_GetError() << "\n"; return; }
 
         renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-        if (!renderer) { std::cerr << "SDL_CreateRenderer failed: " << SDL_GetError() << "\n"; return; }
+        if (!renderer) {
+            const std::string acceleratedError = SDL_GetError();
+            std::cerr << "SDL accelerated renderer unavailable: " << acceleratedError
+                      << "; trying software renderer.\n";
+            renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
+        }
+        if (!renderer) {
+            std::cerr << "SDL software renderer also failed: " << SDL_GetError() << "\n";
+            return;
+        }
+        SDL_RendererInfo rendererInfo{};
+        if (SDL_GetRendererInfo(renderer, &rendererInfo) == 0 && rendererInfo.name)
+            std::cerr << "Puppy UI renderer: " << rendererInfo.name << "\n";
 
         SDL_RenderSetLogicalSize(renderer, kScreenW, kScreenH);
         SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
