@@ -1,0 +1,41 @@
+#!/bin/sh
+#
+# Board init sequence with persistent stage tracing.
+# A service that blocks is identifiable by its last START record.
+#
+LOG=/var/log/boot-sequence.log
+mkdir -p /var/log 2>/dev/null
+: > "$LOG"
+
+boot_mark() {
+    stamp=$(date +%s 2>/dev/null)
+    printf '%s %s\n' "${stamp:-unknown}" "$*" >> "$LOG" 2>/dev/null
+    echo "<6>goodluckOS boot: $*" > /dev/kmsg 2>/dev/null || true
+}
+
+boot_mark "rcS begin"
+for i in /etc/init.d/S??*; do
+
+    # Ignore dangling symlinks (if any).
+    [ ! -f "$i" ] && continue
+
+    boot_mark "START $i"
+    case "$i" in
+        *.sh)
+            # Source shell script for speed, preserving Buildroot's original semantics.
+            (
+                trap - INT QUIT TSTP
+                set start
+                # shellcheck source=/dev/null
+                . "$i"
+            )
+            status=$?
+            ;;
+        *)
+            "$i" start
+            status=$?
+            ;;
+    esac
+    boot_mark "END $i rc=$status"
+done
+boot_mark "rcS complete"
