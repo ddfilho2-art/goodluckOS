@@ -173,8 +173,16 @@ jobs:
           assert "CONFIG_RESET_CONTROLLER=y" in cfg
           assert "CONFIG_VIDEO_SUNXI_CEDRUS=y" in cfg
           dts=Path("kernel/dts/ga36mb.dtsi").read_text()
+          a33=Path("kernel/dts/ga36mb-a33.dtsi").read_text()
           assert "usb0_vbus-supply = <&reg_drivevbus>;" in dts
-          print("A33 Panel 1 kernel, Lima Kconfig, OTG VBUS supply and DTB validated")
+          assert a33.count("usb0_id_det_pin: usb0-id-det-pin") == 1
+          assert 'pins = "PH8";' in a33
+          assert 'function = "gpio_in";' in a33
+          assert "bias-pull-up;" in a33
+          assert "pinctrl-names = \"default\";" in a33
+          assert "pinctrl-0 = <&usb0_id_det_pin>;" in a33
+          assert "x-powers,drive-vbus-en;" in a33
+          print("A33 Panel 1 kernel, Lima Kconfig, PH8 USB ID pinctrl, AXP223 VBUS enable and DTB validated")
           PY
       - uses: actions/upload-artifact@v4
         with:
