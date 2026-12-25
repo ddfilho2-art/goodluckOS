@@ -137,3 +137,15 @@ A etapa de instalar o pacote HOME de baseline e executar o Control Center no sis
 - A validação do build foi substituída por duas verificações simples sobre o DTB compilado com `fdtdump`: presença de `x-powers,drive-vbus-en` e `usb0_vbus-supply`. Isso evita caminhos de nó hardcoded e expressões shell frágeis.
 - Revisão complementar: não alterar o modo OTG nem desabilitar MUSB. Validar a presença das duas propriedades no DTB final antes de montar a imagem completa.
 - A correção de compilação não prova que a VBUS física está funcional; o teste de host/periférico USB continua obrigatório no hardware.
+
+## 2026-12-25 — Segunda correção da inicialização USB OTG (PH8)
+
+- O teste físico da imagem anterior ainda mostrou repetição de `musb-hdrc.2.auto: VBUS_ERROR in a_wait_vrise`. Isso demonstra que a ligação do regulador VBUS e a habilitação do boost AXP223, embora necessárias, não foram suficientes.
+- Revisão comparativa do Device Tree identificou que o A33 declarava `usb0_id_det-gpios = <&pio 7 8 GPIO_ACTIVE_HIGH>`, mas não aplicava pinctrl explícito ao PH8. O Device Tree A23 de referência configura PH8 como `gpio_in` com `bias-pull-up` e associa esse estado ao `&usbphy`.
+- Verificação do kernel Linux v7.3.8: `phy-sun4i-usb.c` obtém o GPIO pelo nome `usb0_id_det`; sem GPIO válido, o driver assume nível alto como fallback. O pino precisa estar muxado e polarizado corretamente para que a leitura represente o estado físico do conector.
+- O driver `axp20x-regulator.c` confirma que `x-powers,drive-vbus-en` é suportado para AXP221 e AXP223 e registra o regulador `drivevbus`, mudando o pino N_VBUSEN para saída. Portanto, a habilitação AXP223 e o vínculo `usb0_vbus-supply = <&reg_drivevbus>` permanecem.
+- Correção adicional aplicada somente ao Device Tree A33: declarar `usb0_id_det_pin` em PH8 (`gpio_in`, pull-up) e associá-lo ao `&usbphy` por `pinctrl-names`/`pinctrl-0`. Não foi alterado `dr_mode = "otg"`, o kernel MUSB, a configuração gráfica, o painel ou o driver Lima.
+- A validação da pipeline foi reforçada para exigir no código A33: definição única do label PH8, função GPIO de entrada, pull-up, pinctrl associado e propriedade AXP223; também mantém a verificação de `usb0_vbus-supply` no DTS compartilhado.
+- Commit funcional: `ff9b13aa8c5c71f800b0ab92c80dd324af6128b7`; commit de validação: `20ac6fc94f9909b2a4e0a3c9d2b9088481365bf6`; documentação de polaridade: `9ef7a37a88e500c7066bec5b67001175a1ce90de`.
+- Pipeline de imagem completa iniciada: execução #51819730903 (`integration/ga36-suite-next`). Ela recompila kernel/DTB, Buildroot/rootfs, HOME e monta a imagem flashável completa. Não liberar artefatos de kernel isolados.
+- Critério físico após a entrega: inicialização sem repetição de VBUS_ERROR, enumeração do USB OTG em host, funcionamento do gadget USB/MTP e preservação do boot Panel 1. A compilação estática não comprova alimentação física de 5 V; isso permanece pendente de teste no aparelho.
