@@ -59,3 +59,26 @@
 &ths {
     status = "okay";
 };
+
+/*
+ * GA36-MB A33 USB OTG wiring.
+ * Match the board-level PH8 ID pull-up and AXP223 VBUS driver
+ * used by the validated GA36-MB A23 device-tree configuration.
+ */
+&pio {
+    usb0_id_det_pin: usb0-id-det-pin {
+        pins = "PH8";
+        function = "gpio_in";
+        bias-pull-up;
+    };
+};
+
+&axp22x {
+    x-powers,drive-vbus-en;
+};
+
+&usbphy {
+    pinctrl-names = "default";
+    pinctrl-0 = <&usb0_id_det_pin>;
+    usb0_vbus-supply = <&reg_drivevbus>;
+};
