@@ -182,3 +182,14 @@ Os arquivos de rastreamento agora são espelhados também na raiz da partição 
 - `/home/player/usb-gadget.log`
 
 Se a próxima inicialização ainda parar antes do Puppy, esses dois TXT poderão ser lidos no Windows ao conectar somente o cartão experimental. A mesma informação continua em `/var/log` e no kernel log. O workflow verifica a presença do espelhamento nos scripts antes da compilação.
+
+## 2026-12-25 — Diagnóstico do boot após a correção USB (rc=126)
+
+- Evidência física enviada: o USB/MTP agora conclui. O log mostra FunctionFS descriptors ready, binding gadget to UDC musb-hdrc.2.auto e MTP gadget bound; S30usb-gadget termina com rc=0. A espera anterior na etapa USB foi resolvida.
+- A sequência rcS alcança rcS complete; portanto, não é mais um bloqueio do kernel/udev nem uma parada geral do script de inicialização.
+- Falha principal identificada: S99appd termina com rc=126 ao chamar /usr/local/bin/appctl start. Na árvore Git correspondente à imagem #51842358103, appctl estava armazenado como modo 100644 (não executável), embora tenha shebang válido e o script de init o execute diretamente. O status 126 é consistente com execução negada por permissão.
+- Correção aplicada no branch integration/ga36-suite-next: o mesmo blob appctl foi preservado, mas o modo Git foi corrigido para 100755. O workflow agora também exige test -x rootfs/board/my-device/rootfs-overlay/usr/local/bin/appctl, além de sh -n, para impedir regressão.
+- Commit de correção: 55fdd6e4d91fdad6b5acacfd4f18ad2c650fd749. A árvore remota foi consultada após o commit e confirmou appctl como 100755 e o teste de executabilidade presente no workflow.
+- Nova compilação integral acionada automaticamente: execução #51869800250. Não reutilizar a imagem anterior para novo teste; aguardar esta build terminar e validar o rootfs antes de gravar.
+- Falha secundária: S40alsa retorna rc=99 durante alsactl restore -f /var/lib/alsa/asound.state. O serviço não interrompe rcS, que continua. A causa exata (arquivo de estado ausente/incompatível ou dispositivo ALSA não enumerado) requer o log completo e inspeção do hardware; não alterar às cegas.
+- S99triggerhappy termina rc=0 e S99appd é a única falha fatal aparente no trecho final. O rc=126 é a prioridade imediata para recuperar a interface.
