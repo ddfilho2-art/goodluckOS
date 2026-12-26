@@ -78,6 +78,7 @@ jobs:
           sh -n rootfs/board/my-device/rootfs-overlay/usr/local/sbin/goodluckos-set-gpu-driver
           sh -n rootfs/board/my-device/rootfs-overlay/etc/profile.d/gpu-driver.sh
           sh -n rootfs/board/my-device/rootfs-overlay/usr/local/bin/appctl
+          test -x rootfs/board/my-device/rootfs-overlay/usr/local/bin/appctl
           grep -Fq 'GOODLUCKOS_APPLY_GPU_PROFILE=1' rootfs/board/my-device/rootfs-overlay/usr/local/bin/appctl
           grep -Fq 'GOODLUCKOS_APPLY_GPU_PROFILE:-0' rootfs/board/my-device/rootfs-overlay/etc/profile.d/gpu-driver.sh
           grep -Fxq 'permit nopass player as root cmd /usr/local/sbin/goodluckos-set-gpu-driver' rootfs/board/my-device/rootfs-overlay/etc/doas.conf
