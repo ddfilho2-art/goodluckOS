@@ -1,0 +1,16 @@
+#!/bin/sh
+# Opt-in Mesa profile launcher. Normal system applications never inherit
+# experimental Mesa variables from appctl.
+set -eu
+[ "$#" -gt 0 ] || {
+    echo "usage: goodluckos-gpu-run COMMAND [ARG...]" >&2
+    exit 2
+}
+if [ -r /etc/profile.d/gpu-driver.sh ]; then
+    GOODLUCKOS_APPLY_GPU_PROFILE=1
+    export GOODLUCKOS_APPLY_GPU_PROFILE
+    . /etc/profile.d/gpu-driver.sh
+    unset GOODLUCKOS_APPLY_GPU_PROFILE
+fi
+echo "goodluckos-gpu-run: profile=${GALLIUM_DRIVER:-stock}; command=$1" >&2
+exec "$@"

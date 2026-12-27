@@ -11,6 +11,7 @@
 #include <ifaddrs.h>
 #include <cstdlib>
 #include <string>
+#include <iostream>
 
 const char* ALSA_MIXER_NAME = "Headphone";
 const char* ALSA_CARD = "GA36mbAudio";
@@ -186,9 +187,25 @@ int main(int argc, char* argv[]) {
     SDL_Window* window = SDL_CreateWindow("System Settings",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         640, 480, SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI);
+    if (!window) {
+        std::cerr << "System Settings: SDL_CreateWindow failed: " << SDL_GetError() << "\n";
+        SDL_Quit();
+        return 2;
+    }
 
     SDL_Renderer* renderer = SDL_CreateRenderer(window, -1,
         SDL_RENDERER_PRESENTVSYNC | SDL_RENDERER_ACCELERATED);
+    if (!renderer) {
+        std::cerr << "System Settings: accelerated SDL renderer unavailable: "
+                  << SDL_GetError() << "; trying software renderer.\n";
+        renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
+    }
+    if (!renderer) {
+        std::cerr << "System Settings: SDL software renderer failed: " << SDL_GetError() << "\n";
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 3;
+    }
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -196,8 +213,16 @@ int main(int argc, char* argv[]) {
 
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
 
-    ImGui_ImplSDL2_InitForSDLRenderer(window, renderer);
-    ImGui_ImplSDLRenderer2_Init(renderer);
+    if (!ImGui_ImplSDL2_InitForSDLRenderer(window, renderer) ||
+        !ImGui_ImplSDLRenderer2_Init(renderer)) {
+        std::cerr << "System Settings: ImGui SDL backend initialization failed: "
+                  << SDL_GetError() << "\n";
+        ImGui::DestroyContext();
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 4;
+    }
 
     ImGui::GetStyle().FontScaleMain = 1.65;
 

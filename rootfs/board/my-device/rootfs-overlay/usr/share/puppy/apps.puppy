@@ -86,14 +86,14 @@ COMMAND=doas evsieve --input /dev/input/event2 grab --map btn:dpad_up key:up --m
 [ENTRY]
 CATEGORY=Emulators/Frontends
 NAME=RetroArch
-Description=A frontend for emulators, game engines and media players
-COMMAND=retroarch
+Description=A frontend for emulators, game engines and media players; selected Mesa profile is applied to this app only
+COMMAND=/usr/local/bin/goodluckos-gpu-run retroarch
 ICON=/usr/share/icons/retroarch.png
 
 [ENTRY]
 CATEGORY=Games
 NAME=Chocolate Doom
-DESCRIPTION=It's Doom.
+DESCRIPTION=Classic SDL software-rendered Doom; kept on the stable Stock environment.
 ICON=/usr/share/icons/chocolate-doom.png
 COMMAND=chocolate-doom
 

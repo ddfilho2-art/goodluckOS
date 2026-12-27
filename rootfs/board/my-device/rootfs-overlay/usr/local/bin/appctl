@@ -144,13 +144,8 @@ spawn() {
         launcher) LAUNCHER_GEN=$_g ;;
         app)      APP_GEN=$_g ;;
     esac
-    # The global /etc/profile is shared by launcher and app logins. Apply
-    # the persisted Mesa profile only inside the application process, never
-    # to Puppy itself; a broken experimental renderer must not brick the UI.
-    if [ "$_role" = app ]; then
-        _quoted_cmd=$(shell_quote "$_cmd") || exit 111
-        _cmd="GOODLUCKOS_APPLY_GPU_PROFILE=1; export GOODLUCKOS_APPLY_GPU_PROFILE; . /etc/profile.d/gpu-driver.sh; unset GOODLUCKOS_APPLY_GPU_PROFILE; exec /bin/sh -c $_quoted_cmd"
-    fi
+    # Applications use the stable Stock environment by default.
+    # Experimental Mesa variables are opt-in through goodluckos-gpu-run.
     (
         exec 3<&-                      # don't leak the control FIFO to children
         if [ "$_term" = 1 ]; then
@@ -167,6 +162,11 @@ spawn() {
             exec $4 su -l -s /bin/sh "$2" -c "$3"
         ' sh "$CG_ROOT/$_role" "$RUN_USER" "$_cmd" "$_wrap"
         _rc=$?
+        # Persist the last non-terminal application's output on HOME for MTP recovery.
+        if [ "$_term" != 1 ] && [ -f "$_log" ]; then
+            cp -f "$_log" /home/player/application-last.log 2>/dev/null || true
+            chmod 0644 /home/player/application-last.log 2>/dev/null || true
+        fi
         [ -p "$FIFO" ] && echo "exited $_role $_g $_rc" >"$FIFO"
     ) &
 }

@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iostream>
 #include <dirent.h>
 #include <fstream>
 #include <sstream>
@@ -473,12 +474,26 @@ void style() {
 } // namespace
 
 int main(int,char**) {
-    if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER)!=0)return 1;
+    if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER)!=0) {
+        std::cerr << "GA36 Control Center: SDL_Init failed: " << SDL_GetError() << "\n";
+        return 1;
+    }
     SDL_Window* w=SDL_CreateWindow("GA36 Control Center",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,640,480,SDL_WINDOW_SHOWN|SDL_WINDOW_ALLOW_HIGHDPI);
-    if(!w){SDL_Quit();return 2;}
+    if(!w) {
+        std::cerr << "GA36 Control Center: SDL_CreateWindow failed: " << SDL_GetError() << "\n";
+        SDL_Quit();
+        return 2;
+    }
     SDL_Renderer* r=SDL_CreateRenderer(w,-1,SDL_RENDERER_PRESENTVSYNC|SDL_RENDERER_ACCELERATED);
-    if(!r)r=SDL_CreateRenderer(w,-1,SDL_RENDERER_PRESENTVSYNC);
-    if(!r){SDL_DestroyWindow(w);SDL_Quit();return 3;}
+    if(!r) {
+        std::cerr << "GA36 Control Center: accelerated renderer unavailable: " << SDL_GetError()
+                  << "; trying software renderer.\n";
+        r=SDL_CreateRenderer(w,-1,SDL_RENDERER_SOFTWARE);
+    }
+    if(!r) {
+        std::cerr << "GA36 Control Center: software renderer failed: " << SDL_GetError() << "\n";
+        SDL_DestroyWindow(w);SDL_Quit();return 3;
+    }
     IMGUI_CHECKVERSION();ImGui::CreateContext();ImGuiIO& io=ImGui::GetIO();
     io.ConfigFlags|=ImGuiConfigFlags_NavEnableGamepad;io.ConfigFlags|=ImGuiConfigFlags_NavEnableKeyboard;style();
     if(!ImGui_ImplSDL2_InitForSDLRenderer(w,r)||!ImGui_ImplSDLRenderer2_Init(r)){
