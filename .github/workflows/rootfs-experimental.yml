@@ -152,8 +152,7 @@ jobs:
           grep -Fxq './usr/bin/ga36-gpu-benchmark' /tmp/rootfs-list.txt
           grep -Fxq './usr/bin/ga36-video-benchmark' /tmp/rootfs-list.txt
           grep -Fxq './usr/local/bin/goodluckos-gpu-run' /tmp/rootfs-list.txt
-          tar -tvf out/images/rootfs.tar > /tmp/rootfs-verbose.txt
-          grep -E '^-rwxr-xr-x.*\\./usr/local/bin/goodluckos-gpu-run
+          python3 -c 'import tarfile; t=tarfile.open("out/images/rootfs.tar"); m=t.getmember("./usr/local/bin/goodluckos-gpu-run"); assert m.mode & 0o111'
           grep -Fxq './usr/sbin/fatresize' /tmp/rootfs-list.txt
           grep -Fxq './usr/bin/egl-gles-probe' /tmp/rootfs-list.txt
           grep -Fxq './usr/bin/run-egl-probes.sh' /tmp/rootfs-list.txt
